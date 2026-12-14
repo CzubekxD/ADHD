@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark" data-narzedzie="dopamina" data-kolor="bursztyn">
+<head>
+<meta name="adhd-wersja" content="dev"><script src="../wspolne/wersja.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Dopamina — dziennik sygnałów taniej dopaminy (ADHD)</title><meta name="description" content="Zaznaczaj, kiedy sięgasz po tanią dopaminę, kiedy się powstrzymujesz i kiedy walczysz ze sobą. Wykres godzin i dni. Darmowe, w przeglądarce, bez konta."><link rel="canonical" href="https://czubekxd.github.io/ADHD/dopamina/"><meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="Narzędzia ADHD"><meta property="og:title" content="Dopamina — dziennik sygnałów taniej dopaminy (ADHD)"><meta property="og:description" content="Zaznaczaj, kiedy sięgasz po tanią dopaminę, kiedy się powstrzymujesz i kiedy walczysz ze sobą. Wykres godzin i dni."><meta property="og:url" content="https://czubekxd.github.io/ADHD/dopamina/">
+<link rel="stylesheet" href="../wspolne/cyber.css">
+<link rel="stylesheet" href="../wspolne/system.css">
+<style>
+/* Dopamina: trzy sygnały, jeden formularz (godzina + rodzaj), przegląd jak w Pasku zdrowia.
+   Kolory sygnałów z tokenów: Prawie = akcent (bursztyn), Dopamina = dopełnienie (--s-niepowodzenie, bez czerwieni),
+   Walka = jasny obrys. Kształty różnią się zawsze (kółko, kwadrat, pierścień), więc kolor nie jest jedyną wskazówką. */
+:root{--d-dopamina:var(--s-niepowodzenie);--d-prawie:var(--s-akcent);--d-walka:var(--s-tusz-2)}
+body{margin:0}
+.dp{max-width:880px;margin:0 auto;padding:var(--s-5) var(--s-4) var(--s-7);display:flex;flex-direction:column;gap:var(--s-5)}
+.dp-glowa{display:flex;flex-direction:column;gap:var(--s-2)}
+.dp-widok{display:flex;flex-direction:column;gap:var(--s-5)}
+.dp-karta{display:flex;flex-direction:column;gap:var(--s-4)}
+.dp-karta h2{margin:0}
+.dp-rzad{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:flex-end}
+.dp-rzad .s-pole{flex:1 1 160px;min-width:0}
+.dp-rzad .s-pole input{width:100%;min-width:0;box-sizing:border-box}
+/* wybór sygnału: trzy duże pola, cel ≥ 44 px */
+.dp-wybor{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-3)}
+.dp-wybor legend{padding:0;margin-bottom:var(--s-2);font-size:var(--s-r-drobny);font-weight:600;color:var(--s-tusz-2)}
+.dp-opcja{position:relative;display:flex;flex-direction:column;gap:var(--s-1);min-height:var(--s-cel);padding:var(--s-4);border:1.5px solid var(--s-linia);
+  border-radius:var(--s-zaokr-duze);background:var(--s-pow-2);cursor:pointer;transition:border-color var(--s-ruch),background var(--s-ruch)}
+.dp-opcja input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.dp-opcja:hover{border-color:var(--s-linia-mocna)}
+.dp-opcja:has(input:checked){border-color:var(--s-akcent);background:var(--s-akcent-tlo)}
+.dp-opcja:has(input:focus-visible){outline:3px solid var(--s-akcent);outline-offset:2px}
+.dp-opcja strong{display:flex;align-items:center;gap:var(--s-2);font-size:var(--s-r-sredni)}
+.dp-opcja span{font-size:var(--s-r-drobny);color:var(--s-tusz-2)}
+@media (max-width:560px){.dp-wybor{grid-template-columns:1fr}}
+/* znaczki sygnałów */
+.dp-znak{display:inline-block;flex:none;width:12px;height:12px}
+.dp-znak.dopamina{background:var(--d-dopamina);border-radius:2px}
+.dp-znak.prawie{background:var(--d-prawie);border-radius:50%}
+.dp-znak.walka{border:2.5px solid var(--d-walka);border-radius:50%;box-sizing:border-box}
+.dp-legenda{display:flex;flex-wrap:wrap;gap:var(--s-4);margin:0;padding:0;list-style:none;font-size:var(--s-r-drobny);color:var(--s-tusz-2)}
+.dp-legenda li{display:flex;align-items:center;gap:var(--s-2)}
+/* liczby */
+.dp-liczby{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-3)}
+.dp-liczba{padding:var(--s-4);border-radius:var(--s-zaokr);background:var(--s-pow-2);display:flex;flex-direction:column;gap:var(--s-1)}
+.dp-liczba b{font:700 var(--s-r-tytul)/1 var(--s-kroj-cyfry);font-variant-numeric:tabular-nums}
+.dp-liczba span{font-size:var(--s-r-drobny);color:var(--s-tusz-2);display:flex;align-items:center;gap:var(--s-2)}
+@media (max-width:420px){.dp-liczby{grid-template-columns:1fr}}
+/* wykresy */
+.dp-wykres{width:100%;overflow:hidden}
+.dp-wykres svg{display:block;width:100%;height:auto}
+.dp-wykres text{font:500 11px var(--s-kroj-cyfry);fill:var(--s-przygaszony)}
+.dp-zakres{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+/* lista wpisów */
+.dp-dzien{margin:0;font-size:var(--s-r-drobny);font-weight:600;color:var(--s-tusz-2)}
+.dp-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.dp-lista li{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-cel);border-bottom:1px solid var(--s-linia)}
+.dp-lista li:last-child{border-bottom:0}
+.dp-lista time{font-variant-numeric:tabular-nums;color:var(--s-tusz-2);min-width:3.2em}
+.dp-lista .nazwa{flex:1;display:flex;align-items:center;gap:var(--s-2)}
+.dp-pusto{margin:0;color:var(--s-przygaszony)}
+.dp-tekst p,.dp-tekst ul{margin:0 0 var(--s-3);max-width:68ch}
+.dp-tekst ul{padding-left:1.2em}
+.dp-tekst a{color:var(--s-akcent)}
+.dp-tekst h2{margin:var(--s-3) 0 var(--s-2)}
+</style>
+<script src="../wspolne/cyber.js"></script>
+<script src="../wspolne/chmura.js"></script>
+<script src="../wspolne/odmiana.js"></script>
+<script src="../wspolne/skroty.js"></script>
+<script src="../wspolne/kopia.js"></script>
+</head>
+<body class="s-strona">
+<header class="pg" data-pasek-gorny data-narzedzie="dopamina" data-korzen="../"></header>
+
+<div class="dp">
+  <header class="dp-glowa">
+    <h1 class="s-tytul">Dopamina</h1>
+    <p class="s-pomoc">Sygnały taniej dopaminy: kiedy sięgasz, kiedy się powstrzymujesz i kiedy walczysz ze sobą. Bez szczegółów — liczy się sam sygnał.</p>
+  </header>
+  <nav class="s-zakladki" role="tablist" aria-label="Zakładki">
+    <button type="button" role="tab" data-widok="wpis" aria-selected="true">Nowy wpis</button>
+    <button type="button" role="tab" data-widok="przeglad" aria-selected="false">Przegląd</button>
+    <button type="button" role="tab" data-widok="historia" aria-selected="false">Historia</button>
+    <button type="button" role="tab" data-widok="kopia" aria-selected="false">Kopia</button>
+    <button type="button" role="tab" data-widok="pomoc" aria-selected="false">Jak to działa</button>
+  </nav>
+  <main id="widok" class="dp-widok" role="tabpanel"></main>
+
+  <footer class="s-stopka">
+    <p class="s-stopka-uwaga">Narzędzia pomagają ogarniać dzień, ale nie diagnozują i nie zastępują leczenia.
+      W kryzysie: <a href="tel:116123">116 123</a> lub <a href="tel:800702222">800 70 2222</a>, w zagrożeniu życia <a href="tel:112">112</a>.</p>
+    <a href="../">wszystkie narzędzia</a>
+    <a href="../pasek/">Pasek zdrowia × SZOP</a>
+    <span>czubekxd · licencja niekomercyjna</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ===== dane =====
+   localStorage[KLUCZ] = { wpisy: [{ id, ts: 'RRRR-MM-DDTGG:MM' (czas lokalny), typ: 'dopamina'|'prawie'|'walka' }] }
+   Każdy wpis ma id, więc synchronizacja (wspolne/chmura.js) scala wpisy z dwóch urządzeń. */
+const KLUCZ = 'dopamina-v1';
+const TYPY = [
+  { id: 'dopamina', nazwa: 'Dopamina', opis: 'Sięgnąłem po tanią dopaminę, choć nie chciałem.' },
+  { id: 'prawie', nazwa: 'Prawie', opis: 'Było blisko, ale się powstrzymałem.' },
+  { id: 'walka', nazwa: 'Walka', opis: 'Muszę mocno nad sobą panować, żeby nie sięgnąć.' }
+];
+const typ = id => TYPY.find(t => t.id === id) || TYPY[0];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const dwie = n => String(n).padStart(2, '0');
+const naDate = d => d.getFullYear() + '-' + dwie(d.getMonth() + 1) + '-' + dwie(d.getDate());
+const naGodzine = d => dwie(d.getHours()) + ':' + dwie(d.getMinutes());
+const odmiana = (n, a, b, c) => window.ile ? ile(n, a, b, c) : n + ' ' + c;
+const DNI = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+const MIESIACE = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+const ludzkaData = iso => { const [r, m, d] = iso.split('-').map(Number); return DNI[new Date(r, m - 1, d).getDay()] + ', ' + d + ' ' + MIESIACE[m - 1]; };
+const noweId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function normalizuj(d) {
+  const wpisy = (d && Array.isArray(d.wpisy) ? d.wpisy : [])
+    .filter(w => w && w.id && typeof w.ts === 'string' && TYPY.some(t => t.id === w.typ))
+    .map(w => ({ id: String(w.id), ts: w.ts.slice(0, 16), typ: w.typ }));
+  return { wpisy };
+}
+function czytaj() { try { const r = localStorage.getItem(KLUCZ); return normalizuj(r ? JSON.parse(r) : null); } catch (e) { return { wpisy: [] }; } }
+let S = czytaj();
+function zapisz() {
+  S.wpisy.sort((a, b) => a.ts.localeCompare(b.ts));
+  try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {}
+  if (window.Skroty) Skroty.zapisano();
+}
+const komunikat = (t, o) => window.Skroty ? Skroty.komunikat(t, o) : null;
+
+/* ===== nawigacja ===== */
+let WIDOK = 'wpis';
+let ZAKRES = 30;          // dni w przeglądzie: 7, 30 albo 0 = wszystko
+let ROBOCZY = { data: '', godz: '', typ: '' };
+
+function przelacz(w) {
+  WIDOK = w;
+  document.querySelectorAll('.s-zakladki [data-widok]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.widok === w)));
+  rysuj();
+}
+document.querySelectorAll('.s-zakladki [data-widok]').forEach(b => b.addEventListener('click', () => przelacz(b.dataset.widok)));
+
+function rysuj() {
+  const w = { wpis: rysujWpis, przeglad: rysujPrzeglad, historia: rysujHistorie, kopia: rysujKopie, pomoc: rysujPomoc }[WIDOK];
+  (w || rysujWpis)();
+}
+
+const znak = id => `<i class="dp-znak ${esc(id)}" aria-hidden="true"></i>`;
+const legenda = () => `<ul class="dp-legenda">${TYPY.map(t => `<li>${znak(t.id)}${t.nazwa}</li>`).join('')}</ul>`;
+
+/* ===== widok: nowy wpis ===== */
+function rysujWpis() {
+  const teraz = new Date();
+  if (!ROBOCZY.data) ROBOCZY.data = naDate(teraz);
+  if (!ROBOCZY.godz) ROBOCZY.godz = naGodzine(teraz);
+  const dzis = naDate(teraz);
+  const dzisiejsze = S.wpisy.filter(w => w.ts.slice(0, 10) === dzis).slice().reverse();
+  $('#widok').innerHTML = `
+  <section class="s-karta dp-karta" aria-labelledby="t-wpis">
+    <h2 class="s-podtytul" id="t-wpis">Co się dzieje?</h2>
+    <form id="formularz" class="dp-karta" novalidate>
+      <fieldset class="dp-wybor">
+        <legend>Sygnał</legend>
+        ${TYPY.map(t => `<label class="dp-opcja"><input type="radio" name="typ" value="${t.id}"${ROBOCZY.typ === t.id ? ' checked' : ''}>
+          <strong>${znak(t.id)}${t.nazwa}</strong><span>${t.opis}</span></label>`).join('')}
+      </fieldset>
+      <div class="dp-rzad">
+        <div class="s-pole"><label for="p-data">Dzień</label><input id="p-data" type="date" value="${esc(ROBOCZY.data)}" max="${dzis}"></div>
+        <div class="s-pole"><label for="p-godz">Godzina</label><input id="p-godz" type="time" value="${esc(ROBOCZY.godz)}"></div>
+        <button type="submit" class="s-przycisk glowny" id="zapisz">Zapisz</button>
+      </div>
+      <p class="s-pomoc" id="p-blad" role="alert" hidden>Wybierz sygnał: Dopamina, Prawie albo Walka.</p>
+    </form>
+  </section>
+  <section class="s-karta dp-karta" aria-labelledby="t-dzis">
+    <h2 class="s-podtytul" id="t-dzis">Dziś</h2>
+    ${dzisiejsze.length ? listaWpisow(dzisiejsze) : '<p class="dp-pusto">Dziś jeszcze nic.</p>'}
+  </section>`;
+
+  const f = $('#formularz');
+  f.addEventListener('change', e => {
+    if (e.target.name === 'typ') { ROBOCZY.typ = e.target.value; $('#p-blad').hidden = true; }
+    if (e.target.id === 'p-data') ROBOCZY.data = e.target.value;
+    if (e.target.id === 'p-godz') ROBOCZY.godz = e.target.value;
+  });
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const wybrany = (f.querySelector('input[name="typ"]:checked') || {}).value;
+    if (!wybrany) { $('#p-blad').hidden = false; return; }
+    const data = $('#p-data').value || naDate(new Date());
+    const godz = $('#p-godz').value || naGodzine(new Date());
+    S.wpisy.push({ id: noweId(), ts: data + 'T' + godz, typ: wybrany });
+    zapisz();
+    ROBOCZY = { data: '', godz: '', typ: '' };
+    rysuj();
+    komunikat('Zapisano: ' + typ(wybrany).nazwa + ', ' + godz + ' · Ctrl+Z cofa');
+  });
+  podepnijUsuwanie();
+}
+
+function listaWpisow(lista) {
+  return `<ul class="dp-lista">${lista.map(w => `<li data-wiersz="${esc(w.id)}">
+    <time datetime="${esc(w.ts)}">${esc(w.ts.slice(11, 16))}</time>
+    <span class="nazwa">${znak(w.typ)}${typ(w.typ).nazwa}</span>
+    <button type="button" class="s-przycisk cichy maly" data-usun="${esc(w.id)}" aria-label="Usuń wpis ${esc(typ(w.typ).nazwa)} z ${esc(w.ts.slice(11, 16))}">Usuń</button>
+  </li>`).join('')}</ul>`;
+}
+function usun(id) {
+  const przed = S.wpisy.length;
+  S.wpisy = S.wpisy.filter(w => w.id !== id);
+  if (S.wpisy.length === przed) return false;
+  zapisz(); rysuj();
+  komunikat('Usunięto wpis · Ctrl+Z cofa');
+  return true;
+}
+function podepnijUsuwanie() {
+  document.querySelectorAll('[data-usun]').forEach(b => b.addEventListener('click', () => usun(b.dataset.usun)));
+}
+
+/* ===== widok: przegląd ===== */
+function wZakresie() {
+  if (!ZAKRES) return S.wpisy;
+  const od = new Date(); od.setHours(0, 0, 0, 0); od.setDate(od.getDate() - (ZAKRES - 1));
+  const odIso = naDate(od);
+  return S.wpisy.filter(w => w.ts.slice(0, 10) >= odIso);
+}
+const policz = lista => { const n = { dopamina: 0, prawie: 0, walka: 0 }; lista.forEach(w => { n[w.typ]++; }); return n; };
+
+function rysujPrzeglad() {
+  if (!S.wpisy.length) {
+    $('#widok').innerHTML = `<section class="s-karta dp-karta"><h2 class="s-podtytul">Jeszcze nic tu nie ma</h2>
+      <p class="dp-pusto">Przegląd pokaże, o której godzinie i w które dni pojawiają się sygnały, gdy zapiszesz pierwsze wpisy.</p></section>`;
+    return;
+  }
+  const dane = wZakresie();
+  const n = policz(dane);
+  const zakresy = [[7, '7 dni'], [30, '30 dni'], [0, 'Wszystko']];
+
+  /* godziny: ze wszystkich wpisów w zakresie */
+  const godz = Array.from({ length: 24 }, () => ({ dopamina: 0, prawie: 0, walka: 0 }));
+  dane.forEach(w => { godz[Number(w.ts.slice(11, 13))][w.typ]++; });
+  const szczyt = TYPY.map(t => {
+    let maks = 0, g = -1;
+    godz.forEach((x, i) => { if (x[t.id] > maks) { maks = x[t.id]; g = i; } });
+    return { t, g, maks };
+  });
+
+  /* ostatnie 14 dni */
+  const dzis = new Date(); dzis.setHours(0, 0, 0, 0);
+  const dni = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(dzis); d.setDate(d.getDate() - i);
+    const iso = naDate(d);
+    dni.push(Object.assign({ etykieta: d.getDate() + '.' + dwie(d.getMonth() + 1), dzien: DNI[d.getDay()].slice(0, 2) },
+      policz(S.wpisy.filter(w => w.ts.slice(0, 10) === iso))));
+  }
+
+  /* dni tygodnia */
+  const tyg = Array.from({ length: 7 }, () => ({ dopamina: 0, prawie: 0, walka: 0 }));
+  dane.forEach(w => { const [r, m, d] = w.ts.slice(0, 10).split('-').map(Number); tyg[new Date(r, m - 1, d).getDay()][w.typ]++; });
+  const kolejnosc = [1, 2, 3, 4, 5, 6, 0];
+
+  $('#widok').innerHTML = `
+  <div class="dp-zakres" role="group" aria-label="Zakres">${zakresy.map(([z, t]) =>
+    `<button type="button" class="s-chip" data-zakres="${z}" aria-pressed="${ZAKRES === z}">${t}</button>`).join('')}</div>
+  <section class="s-karta dp-karta" aria-labelledby="t-ile">
+    <h2 class="s-podtytul" id="t-ile">Ile</h2>
+    <div class="dp-liczby">${TYPY.map(t => `<div class="dp-liczba"><b>${n[t.id]}</b><span>${znak(t.id)}${t.nazwa}</span></div>`).join('')}</div>
+    <p class="s-pomoc">${opisZakresu()} · ${odmiana(dane.length, 'wpis', 'wpisy', 'wpisów')} razem.</p>
+  </section>
+  <section class="s-karta dp-karta" aria-labelledby="t-godz">
+    <h2 class="s-podtytul" id="t-godz">O której godzinie</h2>
+    ${legenda()}
+    <div class="dp-wykres">${wykresSlupkowy(godz.map((x, i) => Object.assign({ etykieta: String(i) }, x)), 'Rozkład sygnałów w ciągu doby')}</div>
+    <p class="s-pomoc">${szczyt.filter(s => s.maks).map(s => `${s.t.nazwa} najczęściej o ${s.g}:00 (${s.maks}×)`).join(' · ') || 'Za mało wpisów w tym zakresie.'}</p>
+  </section>
+  <section class="s-karta dp-karta" aria-labelledby="t-dni">
+    <h2 class="s-podtytul" id="t-dni">Ostatnie 14 dni</h2>
+    ${legenda()}
+    <div class="dp-wykres">${wykresSlupkowy(dni, 'Sygnały w ostatnich 14 dniach', true)}</div>
+    <p class="s-pomoc">Czy sygnałów ostatnio przybywa, czy ubywa.</p>
+  </section>
+  <section class="s-karta dp-karta" aria-labelledby="t-tyg">
+    <h2 class="s-podtytul" id="t-tyg">Które dni tygodnia</h2>
+    ${legenda()}
+    <div class="dp-wykres">${wykresSlupkowy(kolejnosc.map(d => Object.assign({ etykieta: DNI[d].slice(0, 3) }, tyg[d])), 'Sygnały według dni tygodnia')}</div>
+  </section>`;
+
+  document.querySelectorAll('[data-zakres]').forEach(b => b.addEventListener('click', () => { ZAKRES = Number(b.dataset.zakres); rysuj(); }));
+}
+const opisZakresu = () => ZAKRES ? 'Ostatnie ' + ZAKRES + ' dni' : 'Wszystkie wpisy';
+
+/* wykres rysujemy w szerokości karty, żeby na telefonie napisy nie były mikroskopijne */
+function szerokoscWykresu() {
+  const k = document.querySelector('.dp-widok');
+  const w = k ? k.clientWidth - 2 * 26 : 720;
+  return Math.max(300, Math.min(720, Math.round(w)));
+}
+let PRZERYSUJ = 0, OSTATNIA = 0;
+addEventListener('resize', () => {
+  clearTimeout(PRZERYSUJ);
+  PRZERYSUJ = setTimeout(() => { const w = szerokoscWykresu(); if (WIDOK === 'przeglad' && w !== OSTATNIA) { OSTATNIA = w; rysuj(); } }, 150);
+});
+
+/* słupki obok siebie na wspólnej osi: dopamina (kwadratowe rogi), prawie (zaokrąglone), walka (obrys) */
+function wykresSlupkowy(kolumny, opis, dwieLinie) {
+  const W = szerokoscWykresu(), H = dwieLinie ? 200 : 188, mL = 30, mR = 10, mT = 12, mB = dwieLinie ? 36 : 24;
+  const sW = W - mL - mR, sH = H - mT - mB;
+  const maks = Math.max(2, ...kolumny.map(k => Math.max(k.dopamina, k.prawie, k.walka)));
+  const kol = sW / kolumny.length;
+  const szer = Math.min(14, (kol * 0.8) / 3);
+  const r = v => Math.round(v * 10) / 10;
+  const krok = maks > 8 ? Math.ceil(maks / 4) : (maks > 4 ? 2 : 1);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opis)}">`;
+  for (let i = 0; i <= maks; i += krok) {
+    const y = mT + sH - (i / maks) * sH;
+    o += `<line x1="${mL}" y1="${r(y)}" x2="${W - mR}" y2="${r(y)}" stroke="var(--s-linia)" stroke-width="1"/>`;
+    o += `<text x="${mL - 6}" y="${r(y + 4)}" text-anchor="end">${i}</text>`;
+  }
+  const co = Math.max(1, Math.ceil(kolumny.length * (dwieLinie ? 34 : 24) / sW));
+  kolumny.forEach((k, i) => {
+    const srodek = mL + i * kol + kol / 2;
+    TYPY.forEach((t, j) => {
+      const v = k[t.id];
+      if (!v) return;
+      const h = (v / maks) * sH;
+      const x = srodek + (j - 1.5) * szer;
+      const y = mT + sH - h;
+      const tytul = `<title>${esc(k.etykieta)} — ${t.nazwa}: ${v}</title>`;
+      if (t.id === 'walka') o += `<rect x="${r(x + 1)}" y="${r(y + 1)}" width="${r(szer - 2)}" height="${r(Math.max(h - 1, 1))}" rx="1.5" fill="none" stroke="var(--d-walka)" stroke-width="2">${tytul}</rect>`;
+      else o += `<rect x="${r(x)}" y="${r(y)}" width="${r(szer - 1)}" height="${r(h)}" rx="${t.id === 'prawie' ? 3 : 0}" fill="var(--d-${t.id})">${tytul}</rect>`;
+    });
+    if (i % co === 0) o += `<text x="${r(srodek)}" y="${H - mB + 16}" text-anchor="middle">${esc(k.etykieta)}</text>`;
+    if (dwieLinie && k.dzien && i % co === 0) o += `<text x="${r(srodek)}" y="${H - mB + 29}" text-anchor="middle">${esc(k.dzien)}</text>`;
+  });
+  o += `<line x1="${mL}" y1="${mT + sH}" x2="${W - mR}" y2="${mT + sH}" stroke="var(--s-linia-mocna)" stroke-width="1"/></svg>`;
+  return o;
+}
+
+/* ===== widok: historia ===== */
+function rysujHistorie() {
+  if (!S.wpisy.length) {
+    $('#widok').innerHTML = `<section class="s-karta dp-karta"><h2 class="s-podtytul">Historia jest pusta</h2>
+      <p class="dp-pusto">Zapełni się, gdy zapiszesz pierwszy wpis.</p></section>`;
+    return;
+  }
+  const dni = {};
+  S.wpisy.slice().reverse().forEach(w => { (dni[w.ts.slice(0, 10)] = dni[w.ts.slice(0, 10)] || []).push(w); });
+  $('#widok').innerHTML = Object.entries(dni).map(([d, lista]) => {
+    const n = policz(lista);
+    return `<section class="s-karta dp-karta" aria-label="${esc(ludzkaData(d))}">
+      <h2 class="dp-dzien">${esc(ludzkaData(d))} · ${TYPY.filter(t => n[t.id]).map(t => t.nazwa + ' ' + n[t.id]).join(', ')}</h2>
+      ${listaWpisow(lista)}</section>`;
+  }).join('');
+  podepnijUsuwanie();
+}
+
+/* ===== widok: kopia ===== */
+function csv() {
+  const wiersze = [['data', 'godzina', 'sygnal']].concat(S.wpisy.map(w => [w.ts.slice(0, 10), w.ts.slice(11, 16), typ(w.typ).nazwa]));
+  return '﻿' + wiersze.map(r => r.join(';')).join('\r\n');
+}
+function rysujKopie() {
+  $('#widok').innerHTML = `
+  <section class="s-karta dp-karta" aria-labelledby="t-kopia">
+    <h2 class="s-podtytul" id="t-kopia">Kopia</h2>
+    <p class="s-tekst">Wpisy są w tej przeglądarce${window.Chmura ? ' (i na Twoim Google Drive, jeśli włączysz synchronizację w pasku u góry)' : ''}. Pobierz kopię, żeby zrobić backup albo przenieść dane.</p>
+    <div class="dp-rzad">
+      <button type="button" class="s-przycisk" id="k-pobierz">Pobierz kopię (JSON)</button>
+      <button type="button" class="s-przycisk" id="k-wczytaj">Wczytaj kopię</button>
+      <button type="button" class="s-przycisk" id="k-csv">Pobierz tabelę (CSV)</button>
+    </div>
+    <p class="s-pomoc">Wczytanie dołącza wpisy z pliku do obecnych — nic nie znika. Tabelę CSV otworzysz w arkuszu i możesz pokazać prowadzącemu.</p>
+    <p class="s-pomoc" id="k-msg" role="status"></p>
+  </section>`;
+  $('#k-pobierz').addEventListener('click', () => Kopia.pobierz('dopamina-' + Kopia.dzis() + '.json', JSON.stringify(S, null, 1)));
+  $('#k-csv').addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([csv()], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'dopamina-' + Kopia.dzis() + '.csv'; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  });
+  $('#k-wczytaj').addEventListener('click', () => Kopia.wybierz().then(t => {
+    let nowe;
+    try { nowe = normalizuj(JSON.parse(t)).wpisy; } catch (e) { $('#k-msg').textContent = 'To nie wygląda na kopię Dopaminy.'; return; }
+    const znane = new Set(S.wpisy.map(w => w.id));
+    const dodane = nowe.filter(w => !znane.has(w.id));
+    S.wpisy = S.wpisy.concat(dodane);
+    zapisz();
+    $('#k-msg').textContent = dodane.length ? 'Dołączono ' + odmiana(dodane.length, 'wpis', 'wpisy', 'wpisów') + '.' : 'Wszystkie wpisy z pliku już tu są.';
+  }).catch(() => {}));
+}
+
+/* ===== widok: jak to działa ===== */
+function rysujPomoc() {
+  $('#widok').innerHTML = `
+  <section class="s-karta dp-karta dp-tekst" aria-labelledby="t-pomoc">
+    <h2 class="s-podtytul" id="t-pomoc">Jak to działa</h2>
+    <p>Zapisujesz trzy sygnały — bez szczegółów, tylko godzinę i rodzaj:</p>
+    <ul>
+      <li><strong>Dopamina</strong> — sięgnąłeś po tanią, szybką nagrodę, choć nie chciałeś (przekąska, papieros, przewijanie bez końca i podobne). Zaplanowana przyjemność się nie liczy.</li>
+      <li><strong>Prawie</strong> — było blisko, ale się powstrzymałeś.</li>
+      <li><strong>Walka</strong> — musisz mocno nad sobą panować, żeby nie sięgnąć. To osobny sygnał obciążenia, a nie wygrana albo przegrana.</li>
+    </ul>
+    <p>Przegląd pokazuje, ile było sygnałów, o której godzinie i w które dni. Bez serii, punktów i ocen — to obraz, a nie wynik.</p>
+    <h2 class="s-podtytul">Dlaczego „Dopamina”</h2>
+    <p>To umowna nazwa. Strona nie mierzy dopaminy. Przy ADHD dobrze opisane jest to, że nagroda „teraz” waży więcej niż nagroda „później”.</p>
+    <h2 class="s-podtytul">Na czym to się opiera</h2>
+    <ul>
+      <li>Samo zapisywanie i oglądanie własnych danych pomaga zmieniać zachowanie (<a href="https://eprints.whiterose.ac.uk/id/eprint/87431/1/bul%20Harkin%20raw%20FINAL.pdf" target="_blank" rel="noopener">Harkin i wsp. 2016</a>).</li>
+      <li>Badania nad pokusami liczą osobno chwile, w których ktoś się powstrzymał, i chwile, w których sięgnął (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2804396" target="_blank" rel="noopener">O'Connell i wsp. 2008</a>).</li>
+      <li>Głód i sięgnięcie mają różne przyczyny, dlatego Walka jest osobnym sygnałem (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4698113" target="_blank" rel="noopener">Shiffman i wsp.</a>).</li>
+    </ul>
+    <p>Te badania dotyczyły głównie palenia, alkoholu i jedzenia, nie ADHD.</p>
+  </section>`;
+}
+
+/* ===== cofanie, Delete, synchronizacja ===== */
+if (window.Skroty) Skroty.init({
+  snapshot: () => JSON.stringify(S),
+  restore: t => { S = normalizuj(JSON.parse(t)); try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} rysuj(); },
+  wiersz: '[data-wiersz]',
+  przycisk: '[data-usun]'
+});
+addEventListener('storage', e => { if (e.key === KLUCZ) { S = czytaj(); rysuj(); } });
+
+rysuj();
+})();
+</script>
+<script src="../wspolne/narzedzia.js"></script>
+<script src="../wspolne/pasek-gorny.js"></script>
+</body>
+</html>

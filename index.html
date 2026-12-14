@@ -431,7 +431,8 @@ const ILE = {
   pasek: d => (d.wpisy || []).length + " wpisów",
   tablica: d => (d.history || []).length + " zapisanych dni",
   plany: d => (d.plans || []).length + " planów",
-  woop: d => (d.items || []).length + " WOOP"
+  woop: d => (d.items || []).length + " WOOP",
+  dopamina: d => ile((d.wpisy || []).length, "sygnał", "sygnały", "sygnałów")
 };
 const DANE = (window.NARZEDZIA || []).filter(n => n.klucz)
   .map(n => ({ klucz: n.klucz, nazwa: n.nazwa, ile: ILE[n.id] || (() => "") }))

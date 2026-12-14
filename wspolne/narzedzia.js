@@ -57,7 +57,17 @@ window.NARZEDZIA = [
     ikona: '<path d="M2.5 20.5 9.5 10l3.6 5.2 2.2-3 6.2 8.3z"/><path d="M9.5 10V3.5l4.5 1.7-4.5 1.7"/>',
     mini: ['W', 'O', 'O', 'P'].map((l, i) =>
       `<rect x="${22 + i * 46}" y="${22 + (i % 2) * 6}" width="38" height="44" rx="7" class="${i === 3 ? 'k' : 'p ps'}" stroke-width="1"/>` +
-      `<text class="${i === 3 ? 'na' : 't'}" x="${41 + i * 46}" y="${51 + (i % 2) * 6}" text-anchor="middle" font-size="17">${l}</text>`).join('') }
+      `<text class="${i === 3 ? 'na' : 't'}" x="${41 + i * 46}" y="${51 + (i % 2) * 6}" text-anchor="middle" font-size="17">${l}</text>`).join('') },
+  { id: 'dopamina', nazwa: 'Dopamina', znak: 'D', kolor: 'bursztyn', klucz: 'dopamina-v1', href: 'dopamina/',
+    opis: 'Sygnały taniej dopaminy: kiedy sięgasz, kiedy się powstrzymujesz, kiedy walczysz.',
+    start: 'Zapisz pierwszy sygnał', pytanie: 'Sięgasz, prawie czy walczysz?',
+    ikona: '<path d="M12 3.5c3 3.6 5 6.4 5 9.2a5 5 0 0 1-10 0c0-2.8 2-5.6 5-9.2z"/><path d="M10 14.5a2.2 2.2 0 0 0 2 2"/>',
+    // miniatura: trzy sygnały w kilku porach dnia — kwadrat (Dopamina), kółko (Prawie), pierścień (Walka)
+    mini: [[30, 18, 0], [14, 30, 22], [40, 12, 16], [22, 36, 30], [10, 24, 12]].map(([a, b, c], i) =>
+      `<rect class="l" x="${26 + i * 38}" y="${78 - a}" width="8" height="${a}"/>` +
+      `<rect class="k" x="${36 + i * 38}" y="${78 - b}" width="8" height="${b}" rx="3"/>` +
+      (c ? `<rect class="ks" fill="none" stroke-width="1.6" x="${46.8 + i * 38}" y="${78.8 - c}" width="6.4" height="${c - 1.6}" rx="1.5"/>` : '')).join('') +
+      '<line class="ts" x1="20" y1="79" x2="206" y2="79" stroke-width="1"/>' }
 ];
 
 /* kolory, które zostały dla kolejnych narzędzi */
