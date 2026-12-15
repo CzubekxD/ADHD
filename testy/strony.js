@@ -26,7 +26,7 @@ const TYLKO_ZRZUTY = argumenty.includes('--tylko-zrzuty');
 
 const STRONY = [
   ['pulpit', 'index.html'], ['pasek', 'pasek/'], ['tablica', 'tablica/'], ['plany', 'plany/'],
-  ['woop', 'woop/'], ['prywatnosc', 'prywatnosc.html'], ['przypomnienia', 'przypomnienia.html']
+  ['woop', 'woop/'], ['dopamina', 'dopamina/'], ['prywatnosc', 'prywatnosc.html'], ['przypomnienia', 'przypomnienia.html']
 ];
 const WARIANTY = [
   { nazwa: '1100-ciemny', szer: 1100, wys: 900, cyber: false },

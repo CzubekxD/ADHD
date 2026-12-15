@@ -168,7 +168,20 @@
     return { stan: nowy, opis: ({ ok: 'zadziałało', miss: 'nie zadziałało', skip: 'nie było okazji', '': 'brak wpisu' })[nowy], dzien: dzienTyg(dzienK) };
   }
 
-  const SKROTY = { pasek, tablica, plany, woop };
+  /* ---------- Dopamina ---------- */
+  function dopamina(d) {
+    const wpisy = (d && d.wpisy || []).filter(w => w && typeof w.ts === 'string');
+    if (!wpisy.length) return null;
+    const dzisiejsze = wpisy.filter(w => w.ts.slice(0, 10) === dzis());
+    const n = t => dzisiejsze.filter(w => w.typ === t).length;
+    return {
+      liczba: String(dzisiejsze.length), jednostka: odmiana(dzisiejsze.length, 'sygnał dziś', 'sygnały dziś', 'sygnałów dziś'),
+      podpis: dzisiejsze.length ? `Dopamina ${n('dopamina')} · Prawie ${n('prawie')} · Walka ${n('walka')}` : 'Dziś jeszcze nic',
+      akcja: { tekst: 'Zapisz sygnał', href: 'dopamina/', glowna: false }
+    };
+  }
+
+  const SKROTY = { pasek, tablica, plany, woop, dopamina };
 
   /* ---------- pora dnia ----------
      Stałe godziny z planu (docs/plan.md, „Pulpit według pory dnia”); własne godziny w ustawieniach to późniejszy krok.
