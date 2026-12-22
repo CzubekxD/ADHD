@@ -80,7 +80,7 @@ Odklikać da się całe ścieżki, pojedyncze rodzaje w ścieżce (np. sam Stres
 robocze / wolne oraz warunek na przebiegu (np. „tylko godziny, gdy bateria < 40”). Ustawienia (zakres godzin,
 natężenie jako waga, kolory SZOP, okno zmiany baterii) studio czyta z Paska — nie ma własnych. Rysowanie histogramu
 wydzielamy do `wspolne/`, żeby Pasek i studio miały jeden wykres. Korelacje (bateria × Dopamina, SZOP × Dopamina)
-to osobny krok; metody w `reports/Korelacje w danych samoobserwacji.md`. Słowniczek: `CONTEXT.md`.
+to osobny krok; metody w [`docs/badania/korelacje.md`](badania/korelacje.md). Słowniczek: `CONTEXT.md`.
 
 ## Lista PR-ów
 
@@ -145,10 +145,23 @@ Gotowe, gdy:
 - bez danych każda ścieżka mówi, skąd je wziąć (link do narzędzia).
 
 ### 10. Studio danych — korelacje
-Zakres i progi ustalamy po lekturze raportu z badań, przed rozpoczęciem PR-a.
+Metody i wzory: [`docs/badania/korelacje.md`](badania/korelacje.md). Gotowe, gdy:
+- wpis baterii obowiązuje do następnego, najwyżej tyle godzin, ile „okno zmiany baterii” w ustawieniach Paska,
+  i nigdy przez północ; z tego liczy się znany czas,
+- doba skumulowana ma ścieżki „znany czas” i „sygnał na godzinę”,
+- panel par pokazuje iloraz częstości sygnałów przy niskiej (0–39) i wysokiej (60–100) baterii, liczony w tych samych
+  porach dnia, jednym zdaniem z liczbami i przedziałem („ok. 2,7 razy częściej; prawdopodobnie 1,6–4,5”),
+- etykieta „Za mało danych / Wstępnie / Wyraźniej” i ostrzeżenie o czasie bez znanej baterii wynikają z progów
+  z raportu, zapisanych w jednym miejscu w kodzie; tasowanie dni liczy się w tle i decyduje tylko o etykiecie,
+- SZOP × Dopamina: czynnik aktywny przy natężeniu ≥ 3, liczony też w obrębie poziomów baterii, ze zdaniem
+  „także przy tej samej baterii” albo „ale głównie przez niską baterię”,
+- jest odsetek „Walki” wśród sygnałów przy niskiej i wysokiej baterii,
+- pary wybiera użytkownik; nie ma listy „najsilniejszych związków”,
+- testy jednostkowe sprawdzają liczenie na danych z ręcznie policzonym wynikiem.
 
 ## Później (poza tym planem)
 
 - Własne godziny pór dnia w ustawieniach.
 - Wnętrza narzędzi na wspólnych komponentach zamiast warstwy `przejscie.css`.
 - Timer jako osobna strona (body doubling bez zadania).
+- Studio danych: krzywa baterii od 6 h przed do 6 h po sygnale.
