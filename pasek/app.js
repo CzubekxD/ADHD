@@ -30,40 +30,8 @@ function ludzkaData(iso) {
   return DNI_TYGODNIA[dt.getDay()] + ', ' + d + ' ' + MIESIACE[m - 1];
 }
 
-/* Wielkanoc metodą Meeusa — potrzebna do świąt ruchomych. */
-function wielkanoc(rok) {
-  const a = rok % 19, b = Math.floor(rok / 100), c = rok % 100;
-  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const miesiac = Math.floor((h + l - 7 * m + 114) / 31);
-  const dzien = ((h + l - 7 * m + 114) % 31) + 1;
-  return new Date(rok, miesiac - 1, dzien);
-}
-
-const cacheSwiat = {};
-function swietaPL(rok) {
-  if (cacheSwiat[rok]) return cacheSwiat[rok];
-  const w = wielkanoc(rok);
-  const plus = n => { const d = new Date(w); d.setDate(d.getDate() + n); return naDate(d); };
-  const zbior = new Set([
-    rok + '-01-01', rok + '-01-06', rok + '-05-01', rok + '-05-03',
-    rok + '-08-15', rok + '-11-01', rok + '-11-11', rok + '-12-25', rok + '-12-26',
-    naDate(w), plus(1), plus(49), plus(50), plus(60)
-  ]);
-  cacheSwiat[rok] = zbior;
-  return zbior;
-}
-
-function czyWolny(iso, dniWolne) {
-  const [r, m, d] = iso.split('-').map(Number);
-  const dzien = new Date(r, m - 1, d).getDay();
-  if (dzien === 0 || dzien === 6) return true;
-  if (swietaPL(r).has(iso)) return true;
-  return dniWolne.indexOf(iso) !== -1;
-}
+/* Weekend, święto w Polsce albo dzień zaznaczony jako wolny — wspolne/doba.js. */
+const czyWolny = (iso, dniWolne) => window.Doba.czyWolny(iso, dniWolne);
 
 /* Miesza kolor z tłem, żeby dostać jaśniejszy odcień tej samej barwy. */
 function przygas(hex, ile) {
@@ -137,13 +105,6 @@ function poziomBaterii(wartosc) {
 
 function kategoriaSzop(id) {
   return KONF.szop.find(s => s.id === id) || { id, nazwa: id, kolor: '#8C9297' };
-}
-
-/* Waga czynnika w histogramie: natężenie albo 1, gdy natężeń nie używamy. */
-function waga(czynnik) {
-  if (!KONF.natezenie.wlaczone) return 1;
-  if (KONF.natezenie.liczTylkoPotwierdzone && !czynnik.potwierdzone) return 0;
-  return czynnik.n || KONF.natezenie.domyslne;
 }
 
 /* Zmiana baterii między wpisem a następnym — liczona na pełnej
@@ -635,99 +596,9 @@ function legendaHtml() {
   </div>`;
 }
 
+/* Histogram doby skumulowanej — wspólny z Studiem danych (wspolne/doba.js). */
 function histogram(dane) {
-  const W = 720, H = 300;
-  const mL = 40, mR = 42, mT = 18, mB = 46;
-  const szerWykr = W - mL - mR, wysWykr = H - mT - mB;
-
-  const godziny = {};
-  dane.forEach(w => {
-    const g = new Date(w.ts).getHours();
-    if (!godziny[g]) godziny[g] = { szop: {}, bateria: [], flagi: 0, wpisy: 0 };
-    const k = godziny[g];
-    k.wpisy++;
-    k.bateria.push(w.bateria);
-    if (w.czerwonaFlaga) k.flagi++;
-    (w.szop || []).forEach(c => { k.szop[c.id] = (k.szop[c.id] || 0) + waga(c); });
-  });
-
-  const obecne = Object.keys(godziny).map(Number);
-  let odG = Math.min.apply(null, obecne.concat(KONF.histogram.domyslnyZakres[0]));
-  let doG = Math.max.apply(null, obecne.concat(KONF.histogram.domyslnyZakres[1]));
-  const liczbaKolumn = doG - odG + 1;
-  const szerKol = szerWykr / liczbaKolumn;
-  const szerSlupka = Math.min(30, szerKol * 0.62);
-
-  let maks = 0;
-  Object.values(godziny).forEach(k => {
-    const suma = Object.values(k.szop).reduce((a, b) => a + b, 0);
-    if (suma > maks) maks = suma;
-  });
-  if (maks === 0) maks = 1;
-  const gornaOs = Math.ceil(maks / 4) * 4 || 4;
-
-  const x = g => mL + (g - odG) * szerKol + szerKol / 2;
-  const y = v => mT + wysWykr - (v / gornaOs) * wysWykr;
-  const yBat = v => mT + wysWykr - (v / 100) * wysWykr;
-
-  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram godzinny obciążenia SZOP z linią średniej baterii">`;
-
-  /* siatka */
-  for (let i = 0; i <= 4; i++) {
-    const wart = gornaOs * i / 4;
-    const yy = y(wart);
-    out += `<line x1="${mL}" y1="${yy}" x2="${W - mR}" y2="${yy}" stroke="var(--linia)" stroke-width="1"/>`;
-    out += `<text x="${mL - 8}" y="${yy + 4}" text-anchor="end" font-family="var(--mono)" font-size="10.5" fill="var(--slaby)">${zaokr(wart)}</text>`;
-    out += `<text x="${W - mR + 8}" y="${yBat(100 * i / 4) + 4}" font-family="var(--mono)" font-size="10.5" fill="var(--slaby)">${25 * i}</text>`;
-  }
-
-  /* słupki */
-  for (let g = odG; g <= doG; g++) {
-    const k = godziny[g];
-    if (!k) continue;
-    let dolem = 0;
-    KONF.szop.forEach(s => {
-      const v = k.szop[s.id] || 0;
-      if (!v) return;
-      const wys = (v / gornaOs) * wysWykr;
-      const yy = y(dolem + v);
-      out += `<rect x="${zaokr(x(g) - szerSlupka / 2, 1)}" y="${zaokr(yy, 1)}" width="${zaokr(szerSlupka, 1)}" height="${zaokr(wys, 1)}"
-        rx="2" fill="${s.kolor}"><title>${esc(s.nazwa)} o ${g}:00 — ${zaokr(v, 1)}</title></rect>`;
-      dolem += v;
-    });
-    if (k.flagi) {
-      out += `<text x="${zaokr(x(g), 1)}" y="${zaokr(y(dolem) - 7, 1)}" text-anchor="middle" font-size="11" fill="var(--alarm)">▲<title>Czerwone flagi o ${g}:00 — ${k.flagi}</title></text>`;
-    }
-  }
-
-  /* linia baterii */
-  const punkty = [];
-  for (let g = odG; g <= doG; g++) {
-    const k = godziny[g];
-    if (!k || !k.bateria.length) continue;
-    const sr = k.bateria.reduce((a, b) => a + b, 0) / k.bateria.length;
-    punkty.push([x(g), yBat(sr), g, sr]);
-  }
-  if (punkty.length > 1) {
-    out += `<polyline fill="none" stroke="var(--tusz)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-      points="${punkty.map(p => zaokr(p[0], 1) + ',' + zaokr(p[1], 1)).join(' ')}"/>`;
-  }
-  punkty.forEach(p => {
-    out += `<circle cx="${zaokr(p[0], 1)}" cy="${zaokr(p[1], 1)}" r="3" fill="var(--tusz)">
-      <title>Średnia bateria o ${p[2]}:00 — ${zaokr(p[3])}</title></circle>`;
-  });
-
-  /* oś godzin */
-  const krok = liczbaKolumn > 16 ? 2 : 1;
-  for (let g = odG; g <= doG; g++) {
-    if ((g - odG) % krok !== 0) continue;
-    out += `<text x="${zaokr(x(g), 1)}" y="${H - mB + 20}" text-anchor="middle" font-family="var(--mono)" font-size="10.5" fill="var(--slaby)">${g}</text>`;
-  }
-  out += `<line x1="${mL}" y1="${mT + wysWykr}" x2="${W - mR}" y2="${mT + wysWykr}" stroke="var(--linia-mocna)" stroke-width="1"/>`;
-  out += `<text x="${mL}" y="${H - 8}" font-family="var(--mono)" font-size="10.5" fill="var(--slaby)">godzina →</text>`;
-  out += `<text x="${W - mR + 8}" y="${mT - 5}" font-family="var(--mono)" font-size="10.5" fill="var(--slaby)">bateria</text>`;
-  out += `</svg>`;
-  return out;
+  return window.Doba.histogram(dane, KONF);
 }
 
 function panelFlagi(dane) {

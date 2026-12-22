@@ -67,7 +67,18 @@ window.NARZEDZIA = [
       `<rect class="l" x="${26 + i * 38}" y="${78 - a}" width="8" height="${a}"/>` +
       `<rect class="k" x="${36 + i * 38}" y="${78 - b}" width="8" height="${b}" rx="3"/>` +
       (c ? `<rect class="ks" fill="none" stroke-width="1.6" x="${46.8 + i * 38}" y="${78.8 - c}" width="6.4" height="${c - 1.6}" rx="1.5"/>` : '')).join('') +
-      '<line class="ts" x1="20" y1="79" x2="206" y2="79" stroke-width="1"/>' }
+      '<line class="ts" x1="20" y1="79" x2="206" y2="79" stroke-width="1"/>' },
+  /* Studio danych tylko czyta dane innych narzędzi — nie ma własnego klucza, więc nie ma widżetu ani kopii */
+  { id: 'studio', nazwa: 'Studio danych', znak: 'SD', kolor: 'bursztyn', href: 'studio/',
+    opis: 'Bateria, SZOP, Dopamina i zamknięte zadania na jednej osi doby.',
+    start: 'Zobacz swoją dobę', pytanie: 'Kiedy pojawia się sygnał?',
+    ikona: '<path d="M3.5 20.5h17M3.5 20.5V3.5"/><path d="M7 16.5v-4M11 16.5v-8M15 16.5v-6M19 16.5v-10"/>',
+    // miniatura: dwie ścieżki na wspólnej osi godzin — słupki z linią baterii, pod nimi sygnały
+    mini: [12, 20, 30, 18, 26, 34, 16, 10].map((h, i) =>
+      `<rect class="k" opacity="${(.45 + .07 * (i % 3)).toFixed(2)}" x="${30 + i * 22}" y="${50 - h}" width="12" height="${h}" rx="2"/>`).join('') +
+      '<polyline class="ts" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="36,18 58,22 80,30 102,26 124,36 146,42 168,34 190,28"/>' +
+      [0, 1, 0, 2, 1, 3, 1, 0].map((n, i) => n ? `<rect class="l" x="${32 + i * 22}" y="${82 - n * 7}" width="8" height="${n * 7}" rx="2"/>` : '').join('') +
+      '<line class="ts" x1="24" y1="52" x2="204" y2="52" stroke-width="1"/><line class="ts" x1="24" y1="83" x2="204" y2="83" stroke-width="1"/>' }
 ];
 
 /* kolory, które zostały dla kolejnych narzędzi */

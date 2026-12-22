@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark" data-narzedzie="studio" data-kolor="bursztyn">
+<head>
+<meta name="adhd-wersja" content="dev"><script src="../wspolne/wersja.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Studio danych — bateria, SZOP i sygnały na jednej osi doby (ADHD)</title><meta name="description" content="Zobacz baterię, czynniki SZOP, sygnały taniej dopaminy i zamknięte zadania na jednej osi godzin. Wybierz, co pokazać. Darmowe, w przeglądarce, bez konta."><link rel="canonical" href="https://czubekxd.github.io/ADHD/studio/"><meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="Narzędzia ADHD"><meta property="og:title" content="Studio danych — bateria, SZOP i sygnały na jednej osi doby"><meta property="og:description" content="Zobacz baterię, czynniki SZOP, sygnały taniej dopaminy i zamknięte zadania na jednej osi godzin."><meta property="og:url" content="https://czubekxd.github.io/ADHD/studio/">
+<link rel="stylesheet" href="../wspolne/cyber.css">
+<link rel="stylesheet" href="../wspolne/system.css">
+<style>
+/* Studio danych: filtry u góry, pod nimi ścieżki na wspólnej osi godzin (doba skumulowana).
+   Wszystkie wykresy mają ten sam viewBox i marginesy (wspolne/doba.js), więc godziny stoją pod sobą. */
+body{margin:0}
+.sd{max-width:880px;margin:0 auto;padding:var(--s-5) var(--s-4) var(--s-7);display:flex;flex-direction:column;gap:var(--s-5)}
+.sd-glowa{display:flex;flex-direction:column;gap:var(--s-2)}
+.sd-widok{display:flex;flex-direction:column;gap:var(--s-5)}
+.sd-karta{display:flex;flex-direction:column;gap:var(--s-3)}
+.sd-karta h2{margin:0}
+.sd-filtry{display:flex;flex-direction:column;gap:var(--s-3)}
+.sd-grupa{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.sd-grupa > span{font-size:var(--s-r-drobny);font-weight:600;color:var(--s-tusz-2);min-width:6.5em}
+.sd-glowka{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s-2)}
+.sd-rodzaje{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.sd-probka{display:inline-block;flex:none;width:12px;height:12px;border-radius:2px}
+.sd-probka.obrys{background:transparent !important;border:2.5px solid currentColor;border-radius:50%;box-sizing:border-box}
+.sd-probka.kolko{border-radius:50%}
+.sd-probka.linia{height:3px;border-radius:2px}
+.s-chip[aria-pressed="false"] .sd-probka{opacity:.35}
+/* wykresy: histogram Paska używa jego nazw kolorów — podpinamy je pod tokeny */
+.sd-wykres{width:100%;overflow:hidden;--linia:var(--s-linia);--linia-mocna:var(--s-linia-mocna);--tusz:var(--s-tusz);
+  --slaby:var(--s-przygaszony);--alarm:var(--s-blad);--mono:var(--s-kroj-cyfry)}
+.sd-wykres svg{display:block;width:100%;height:auto}
+.sd-wykres text{font-family:var(--s-kroj-cyfry)}
+.sd-pusto{margin:0;color:var(--s-przygaszony)}
+.sd-pusto a,.sd-tekst a{color:var(--s-akcent)}
+.sd-podsumowanie{margin:0;font-size:var(--s-r-drobny);color:var(--s-tusz-2)}
+.sd-tekst p{margin:0 0 var(--s-3);max-width:68ch}
+</style>
+<script src="../wspolne/cyber.js"></script>
+<script src="../wspolne/chmura.js"></script>
+<script src="../wspolne/odmiana.js"></script>
+<script src="../wspolne/doba.js"></script>
+<script src="../pasek/config.js"></script>
+<script src="../pasek/storage.js"></script>
+<script src="dane.js"></script>
+</head>
+<body class="s-strona">
+<header class="pg" data-pasek-gorny data-narzedzie="studio" data-korzen="../"></header>
+
+<div class="sd">
+  <header class="sd-glowa">
+    <h1 class="s-tytul">Studio danych</h1>
+    <p class="s-pomoc">Bateria, czynniki SZOP, sygnały taniej dopaminy i zamknięte zadania na jednej osi godzin.
+      Wszystkie dni z zakresu nakładają się na jedną dobę, więc widać, o której pojawia się sygnał. Wyłącz to, czego nie potrzebujesz.</p>
+  </header>
+  <main id="widok" class="sd-widok"></main>
+
+  <footer class="s-stopka">
+    <p class="s-stopka-uwaga">Narzędzia pomagają ogarniać dzień, ale nie diagnozują i nie zastępują leczenia.
+      W kryzysie: <a href="tel:116123">116 123</a> lub <a href="tel:800702222">800 70 2222</a>, w zagrożeniu życia <a href="tel:112">112</a>.</p>
+    <a href="../">wszystkie narzędzia</a>
+    <a href="../pasek/">Pasek zdrowia × SZOP</a>
+    <a href="../dopamina/">Dopamina</a>
+    <span>czubekxd · licencja niekomercyjna</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const odmiana = (n, a, b, c) => window.ile ? ile(n, a, b, c) : n + ' ' + c;
+
+/* ===== co pokazujemy (tylko w pamięci — studio niczego nie zapisuje) ===== */
+const FILTR = { zakres: '30dni', typDnia: 'wszystkie', warunek: 'brak' };
+const WL = { pasek: true, dopamina: true, flagi: true, zadania: true };   // ścieżki
+const RODZ = { bateria: true, dopamina: true, prawie: true, walka: true }; // rodzaje w ścieżkach; czynniki SZOP dochodzą przy starcie
+
+const ZAKRESY = [['dzis', 'Dziś'], ['7dni', '7 dni'], ['30dni', '30 dni'], ['wszystko', 'Wszystko']];
+const TYPY_DNI = [['wszystkie', 'Wszystkie dni'], ['robocze', 'Robocze'], ['wolne', 'Wolne']];
+const WARUNKI = [['brak', 'Każda bateria'], ['niska', 'Bateria poniżej 40'], ['wysoka', 'Bateria 60 i więcej']];
+/* kolory i kształty jak w Dopaminie: kwadrat, kółko, pierścień — kolor nie jest jedyną wskazówką */
+const DOPAMINA = [
+  { id: 'dopamina', nazwa: 'Dopamina', kolor: 'var(--s-niepowodzenie)', zaokr: 1 },
+  { id: 'prawie', nazwa: 'Prawie', kolor: 'var(--s-akcent)', zaokr: 6, ksztalt: 'kolko' },
+  { id: 'walka', nazwa: 'Walka', kolor: 'var(--s-tusz-2)', obrys: true, ksztalt: 'obrys' }
+];
+
+let Z = null;   // zebrane dane
+
+function chip(atrybuty, tekst, wcisniety, probka) {
+  return `<button type="button" class="s-chip" ${atrybuty} aria-pressed="${wcisniety}">${probka || ''}${esc(tekst)}</button>`;
+}
+function przelacznik(id, nazwa) {
+  return `<button type="button" class="s-przelacznik" role="switch" aria-checked="${WL[id]}" data-sciezka="${id}"
+    aria-label="Pokaż ścieżkę ${esc(nazwa)}"><span class="tor" aria-hidden="true"></span>Pokaż</button>`;
+}
+const probka = (kolor, ksztalt) => `<i class="sd-probka ${ksztalt || ''}" style="background:${kolor};color:${kolor}" aria-hidden="true"></i>`;
+
+function filtryHtml() {
+  const grupa = (etykieta, lista, klucz) => `<div class="sd-grupa" role="group" aria-label="${etykieta}"><span>${etykieta}</span>${lista.map(([id, t]) =>
+    chip(`data-filtr="${klucz}" data-wartosc="${id}"`, t, FILTR[klucz] === id)).join('')}</div>`;
+  return `<section class="s-karta sd-karta" aria-labelledby="t-filtry">
+    <h2 class="s-podtytul" id="t-filtry">Co pokazać</h2>
+    <div class="sd-filtry">
+      ${grupa('Zakres', ZAKRESY, 'zakres')}
+      ${grupa('Dni', TYPY_DNI, 'typDnia')}
+      ${grupa('Warunek', WARUNKI, 'warunek')}
+    </div>
+    ${FILTR.warunek !== 'brak' ? `<p class="s-pomoc">Sygnał bierze baterię z ostatniego wpisu w Pasku z tego samego dnia, najwyżej
+      ${odmiana(F.okno, 'godzinę', 'godziny', 'godzin')} wcześniej (ustawienie „okno zmiany baterii” w Pasku).</p>` : ''}
+  </section>`;
+}
+
+/* wspólny zakres godzin: wszystkie widoczne ścieżki stoją na tej samej osi */
+function zakresOsi() {
+  const g = [];
+  if (WL.pasek) F.pasek.forEach(w => g.push(Doba.godzina(w.ts)));
+  if (WL.flagi) F.flagi.forEach(s => g.push(Doba.godzina(s.ts)));
+  if (WL.dopamina) F.dopamina.filter(s => RODZ[s.typ]).forEach(s => g.push(Doba.godzina(s.ts)));
+  if (WL.zadania) F.zadania.forEach(s => g.push(Doba.godzina(s.ts)));
+  return Doba.zakresGodzin(g, (Z.konf && Z.konf.histogram.domyslnyZakres) || [7, 22]);
+}
+
+function karta(id, tytul, rodzajeHtml, tresc, podsumowanie) {
+  return `<section class="s-karta sd-karta" aria-labelledby="t-${id}" data-karta="${id}">
+    <div class="sd-glowka"><h2 class="s-podtytul" id="t-${id}">${esc(tytul)}</h2>${przelacznik(id, tytul)}</div>
+    ${WL[id] ? `${rodzajeHtml ? `<div class="sd-rodzaje" role="group" aria-label="Rodzaje: ${esc(tytul)}">${rodzajeHtml}</div>` : ''}
+    ${tresc}${podsumowanie ? `<p class="sd-podsumowanie">${podsumowanie}</p>` : ''}` : ''}
+  </section>`;
+}
+const brak = (tekst, href, link) => `<p class="sd-pusto">${tekst} <a href="${href}">${link}</a></p>`;
+const pominieteTxt = n => n ? ` Bez znanej baterii: ${odmiana(n, 'sygnał', 'sygnały', 'sygnałów')} (nie pokazujemy).` : '';
+
+function sciezkaPasek(od, doG) {
+  const konf = Z.konf;
+  const rodzaje = chip('data-rodzaj="bateria"', 'Bateria', RODZ.bateria, probka('var(--s-tusz)', 'linia')) +
+    konf.szop.map(s => chip(`data-rodzaj="${esc(s.id)}"`, s.nazwa, RODZ[s.id], probka(s.kolor))).join('');
+  if (!Z.ma.pasek) return karta('pasek', 'Bateria i SZOP', '', brak('W Pasku nie ma jeszcze wpisów.', '../pasek/', 'Dodaj pierwszy wpis'));
+  const czynniki = konf.szop.filter(s => RODZ[s.id]).map(s => s.id);
+  const svg = Doba.histogram(F.pasek, konf, { od, do: doG, czynniki, bateria: RODZ.bateria, flagi: false,
+    opis: 'Bateria i czynniki SZOP w ciągu doby' });
+  const opis = F.pasek.length
+    ? `${odmiana(F.pasek.length, 'wpis', 'wpisy', 'wpisów')}. Słupek to suma natężeń czynników o tej godzinie, linia to średnia bateria (skala po prawej).`
+    : 'W tym zakresie nie ma wpisów.';
+  return karta('pasek', 'Bateria i SZOP', rodzaje, `<div class="sd-wykres">${svg}</div>`, opis);
+}
+
+function sciezkaDopamina(od, doG) {
+  if (!Z.ma.dopamina) return karta('dopamina', 'Dopamina', '', brak('W Dopaminie nie ma jeszcze sygnałów.', '../dopamina/', 'Zapisz pierwszy sygnał'));
+  const rodzaje = DOPAMINA.map(r => chip(`data-rodzaj="${r.id}"`, r.nazwa, RODZ[r.id], probka(r.kolor, r.ksztalt))).join('');
+  const widoczne = DOPAMINA.filter(r => RODZ[r.id]);
+  const lista = F.dopamina.filter(s => RODZ[s.typ]);
+  const svg = Doba.sciezka(StudioDane.kolumny(lista), widoczne, { od, do: doG, opis: 'Sygnały Dopaminy w ciągu doby' });
+  const ile = id => lista.filter(s => s.typ === id).length;
+  const opis = (lista.length
+    ? `${odmiana(lista.length, 'sygnał', 'sygnały', 'sygnałów')}: ${widoczne.map(r => r.nazwa + ' ' + ile(r.id)).join(' · ')}.`
+    : 'W tym zakresie nie ma sygnałów.') + pominieteTxt(F.pominiete.dopamina.filter(s => RODZ[s.typ]).length);
+  return karta('dopamina', 'Dopamina', rodzaje, `<div class="sd-wykres">${svg}</div>`, opis);
+}
+
+function sciezkaFlagi(od, doG) {
+  if (!Z.ma.pasek) return karta('flagi', 'Czerwone flagi', '', brak('Flagi zaznaczasz przy wpisie w Pasku.', '../pasek/', 'Otwórz Pasek'));
+  const svg = Doba.sciezka(StudioDane.kolumny(F.flagi), [{ id: 'flaga', nazwa: 'Czerwona flaga', kolor: 'var(--s-blad)' }],
+    { od, do: doG, opis: 'Czerwone flagi w ciągu doby' });
+  return karta('flagi', 'Czerwone flagi', '', `<div class="sd-wykres">${svg}</div>`,
+    F.flagi.length ? odmiana(F.flagi.length, 'wpis z czerwoną flagą', 'wpisy z czerwoną flagą', 'wpisów z czerwoną flagą') + '.' : 'W tym zakresie nie ma czerwonych flag.');
+}
+
+function sciezkaZadania(od, doG) {
+  if (!Z.ma.zadania) return karta('zadania', 'Zamknięte zadania', '', brak('Tu pojawią się zadania zamknięte w Tablicy.', '../tablica/', 'Otwórz Tablicę'));
+  const svg = Doba.sciezka(StudioDane.kolumny(F.zadania), [{ id: 'zadanie', nazwa: 'Zamknięte zadanie', kolor: 'var(--s-ok)' }],
+    { od, do: doG, opis: 'Zamknięte zadania z Tablicy w ciągu doby' });
+  return karta('zadania', 'Zamknięte zadania', '', `<div class="sd-wykres">${svg}</div>`,
+    (F.zadania.length ? odmiana(F.zadania.length, 'zamknięte zadanie', 'zamknięte zadania', 'zamkniętych zadań') + '.' : 'W tym zakresie nie ma zamkniętych zadań.') + pominieteTxt(F.pominiete.zadania.length));
+}
+
+let F = null;   // dane po filtrach
+function rysuj() {
+  Z = StudioDane.zbierz(window.Magazyn, localStorage);
+  Z.konf.szop.forEach(s => { if (!(s.id in RODZ)) RODZ[s.id] = true; });
+  F = StudioDane.filtruj(Z, FILTR);
+  const [od, doG] = zakresOsi();
+  const fokus = document.activeElement && document.activeElement.closest('[data-filtr],[data-rodzaj],[data-sciezka]');
+  const klucz = fokus ? ['data-filtr', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => fokus.getAttribute(a)).join('|') : null;
+
+  $('#widok').innerHTML = filtryHtml() + sciezkaPasek(od, doG) + sciezkaDopamina(od, doG) + sciezkaFlagi(od, doG) + sciezkaZadania(od, doG) +
+    `<section class="s-karta sd-karta sd-tekst" aria-labelledby="t-jak">
+      <h2 class="s-podtytul" id="t-jak">Jak to czytać</h2>
+      <p>Każda kolumna to jedna godzina, zsumowana ze wszystkich dni z zakresu. Wysoki słupek o 16:00 znaczy, że o tej porze sygnał pojawiał się często — nie że zawsze.</p>
+      <p>Studio pokazuje, kiedy coś się dzieje, a nie dlaczego. Gdy bateria spada o tej samej porze, o której przybywa sygnałów, to podpowiedź do sprawdzenia, a nie dowód.</p>
+      <p>Studio tylko czyta dane z innych narzędzi. Niczego nie zapisuje i nie wysyła.</p>
+    </section>`;
+
+  // po przerysowaniu wracamy fokusem na ten sam przycisk
+  if (klucz) {
+    const el = [...document.querySelectorAll('[data-filtr],[data-rodzaj],[data-sciezka]')]
+      .find(e => ['data-filtr', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => e.getAttribute(a)).join('|') === klucz);
+    if (el) el.focus();
+  }
+}
+
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-filtr]');
+  if (f) { FILTR[f.dataset.filtr] = f.dataset.wartosc; rysuj(); return; }
+  const r = e.target.closest('[data-rodzaj]');
+  if (r) { RODZ[r.dataset.rodzaj] = !RODZ[r.dataset.rodzaj]; rysuj(); return; }
+  const s = e.target.closest('[data-sciezka]');
+  if (s) { WL[s.dataset.sciezka] = !WL[s.dataset.sciezka]; rysuj(); }
+});
+/* nowe dane z innej karty albo z synchronizacji */
+addEventListener('storage', () => rysuj());
+
+rysuj();
+})();
+</script>
+<script src="../wspolne/narzedzia.js"></script>
+<script src="../wspolne/pasek-gorny.js"></script>
+</body>
+</html>

@@ -12,6 +12,7 @@ Strona startowa ze wszystkimi narzędziami: **https://czubekxd.github.io/ADHD/**
 | **Plany Jeżeli… to…** — drzewa kroków na trudne momenty, tryb „Teraz”, ćwiczenia z kart | **https://czubekxd.github.io/ADHD/plany/** | [`plany/`](plany/) |
 | **WOOP** — życzenie, efekt, przeszkoda, plan; kreator krok po kroku i codzienny wpis, czy plan działa | **https://czubekxd.github.io/ADHD/woop/** | [`woop/`](woop/) |
 | **Dopamina** — sygnały taniej dopaminy: Dopamina (sięgnąłem), Prawie (powstrzymałem się), Walka (walczę ze sobą); godzina, rodzaj i wykresy jak w Pasku | **https://czubekxd.github.io/ADHD/dopamina/** | [`dopamina/`](dopamina/) |
+| **Studio danych** — bateria, czynniki SZOP, sygnały Dopaminy, czerwone flagi i zamknięte zadania na jednej osi doby; tylko czyta dane innych narzędzi | **https://czubekxd.github.io/ADHD/studio/** | [`studio/`](studio/) |
 
 Klucze danych w `localStorage` (te same nazwy mają pliki na Google Drive): `mcz.dane.v1` (Pasek), `tablica-scoringowa-v1` (Tablica), `plany-jezeli-v1` (Plany), `woop-v1` (WOOP), `dopamina-v1` (Dopamina).
 

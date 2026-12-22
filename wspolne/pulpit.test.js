@@ -28,11 +28,11 @@ const opis = r => `${r.pora} | góra: ${r.gora} | później: ${r.pozniej} | wcze
 
 /* --- 1. trzy pory z tabeli planu --- */
 let r = rysuj(9);
-sprawdz('9:00 — rano: Pasek, Tablica u góry; Plany, WOOP i Dopamina później', r.pora === 'rano' && r.gora === 'pasek,tablica' && r.pozniej === 'plany,woop,dopamina' && r.wczesniej === '', opis(r));
+sprawdz('9:00 — rano: Pasek, Tablica u góry; Plany, WOOP, Dopamina i Studio później', r.pora === 'rano' && r.gora === 'pasek,tablica' && r.pozniej === 'plany,woop,dopamina,studio' && r.wczesniej === '', opis(r));
 r = rysuj(15);
-sprawdz('15:00 — w ciągu dnia: Plany, Pasek u góry; Tablica, WOOP i Dopamina później', r.pora === 'dzien' && r.gora === 'plany,pasek' && r.pozniej === 'tablica,woop,dopamina' && r.wczesniej === '', opis(r));
+sprawdz('15:00 — w ciągu dnia: Plany, Pasek u góry; Tablica, WOOP, Dopamina i Studio później', r.pora === 'dzien' && r.gora === 'plany,pasek' && r.pozniej === 'tablica,woop,dopamina,studio' && r.wczesniej === '', opis(r));
 r = rysuj(21);
-sprawdz('21:00 — wieczór: WOOP, Tablica u góry; Dopamina później; Pasek i Plany wcześniej', r.pora === 'wieczor' && r.gora === 'woop,tablica' && r.pozniej === 'dopamina' && r.wczesniej === 'pasek,plany', opis(r));
+sprawdz('21:00 — wieczór: WOOP, Tablica u góry; Dopamina i Studio później; Pasek i Plany wcześniej', r.pora === 'wieczor' && r.gora === 'woop,tablica' && r.pozniej === 'dopamina,studio' && r.wczesniej === 'pasek,plany', opis(r));
 
 /* --- 2. granice godzin --- */
 [[4, 59, 'wieczor'], [5, 0, 'rano'], [11, 59, 'rano'], [12, 0, 'dzien'], [17, 59, 'dzien'], [18, 0, 'wieczor'], [0, 0, 'wieczor']].forEach(([h, m, p]) => {
@@ -64,7 +64,7 @@ r = rysuj(21);
 sprawdz('21:00 z danymi — WOOP i Tablica jako widżety u góry', r.gora === 'woop,tablica' &&
   cel.querySelectorAll(':scope > .pp-siatka > section.pp-w').length === 2, opis(r));
 r = rysuj(9);
-sprawdz('9:00 z danymi — widżet WOOP jest mały, pod „Później dziś”', r.pozniej === 'plany,woop,dopamina' &&
+sprawdz('9:00 z danymi — widżet WOOP jest mały, pod „Później dziś”', r.pozniej === 'plany,woop,dopamina,studio' &&
   cel.querySelector('.pp-grupa section.pp-w.maly[data-narzedzie="woop"]') !== null, opis(r));
 
 /* --- 6. wynik dnia WOOP z kropek: jedyny zapis pulpitu --- */
