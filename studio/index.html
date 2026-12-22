@@ -36,6 +36,16 @@ body{margin:0}
 .sd-pusto a,.sd-tekst a{color:var(--s-akcent)}
 .sd-podsumowanie{margin:0;font-size:var(--s-r-drobny);color:var(--s-tusz-2)}
 .sd-tekst p{margin:0 0 var(--s-3);max-width:68ch}
+/* panel par */
+.sd-para{display:flex;flex-direction:column;gap:var(--s-3)}
+.sd-etykieta{align-self:flex-start;margin:0;padding:var(--s-1) var(--s-3);border-radius:999px;font-size:var(--s-r-drobny);font-weight:600;
+  border:1px solid var(--s-linia-mocna);color:var(--s-tusz-2)}
+.sd-etykieta[data-poziom="wyrazniej"]{border-color:var(--s-akcent);background:var(--s-akcent-tlo);color:var(--s-tusz)}
+.sd-wynik{margin:0;font-size:var(--s-r-sredni);line-height:1.45;max-width:68ch}
+.sd-liczby{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--s-r-drobny);color:var(--s-tusz-2)}
+.sd-liczby b{color:var(--s-tusz);font-variant-numeric:tabular-nums}
+.sd-uwaga{margin:0;padding:var(--s-3);border-radius:var(--s-zaokr);background:var(--s-uwaga-tlo);color:var(--s-tusz);font-size:var(--s-r-drobny);max-width:68ch}
+.sd-zastrzezenie{margin:0;font-size:var(--s-r-drobny);color:var(--s-przygaszony);max-width:68ch}
 </style>
 <script src="../wspolne/cyber.js"></script>
 <script src="../wspolne/chmura.js"></script>
@@ -44,6 +54,7 @@ body{margin:0}
 <script src="../pasek/config.js"></script>
 <script src="../pasek/storage.js"></script>
 <script src="dane.js"></script>
+<script src="korelacje.js"></script>
 </head>
 <body class="s-strona">
 <header class="pg" data-pasek-gorny data-narzedzie="studio" data-korzen="../"></header>
@@ -76,7 +87,9 @@ const odmiana = (n, a, b, c) => window.ile ? ile(n, a, b, c) : n + ' ' + c;
 
 /* ===== co pokazujemy (tylko w pamięci — studio niczego nie zapisuje) ===== */
 const FILTR = { zakres: '30dni', typDnia: 'wszystkie', warunek: 'brak' };
-const WL = { pasek: true, dopamina: true, flagi: true, zadania: true };   // ścieżki
+const WL = { pasek: true, dopamina: true, flagi: true, zadania: true, znany: true, naGodzine: true };   // ścieżki
+/* panel par: przebieg (bateria albo czynnik SZOP) × sygnał */
+const PARA = { przebieg: 'bateria', sygnal: 'wszystkie' };
 const RODZ = { bateria: true, dopamina: true, prawie: true, walka: true }; // rodzaje w ścieżkach; czynniki SZOP dochodzą przy starcie
 
 const ZAKRESY = [['dzis', 'Dziś'], ['7dni', '7 dni'], ['30dni', '30 dni'], ['wszystko', 'Wszystko']];
@@ -122,6 +135,7 @@ function zakresOsi() {
   if (WL.flagi) F.flagi.forEach(s => g.push(Doba.godzina(s.ts)));
   if (WL.dopamina) F.dopamina.filter(s => RODZ[s.typ]).forEach(s => g.push(Doba.godzina(s.ts)));
   if (WL.zadania) F.zadania.forEach(s => g.push(Doba.godzina(s.ts)));
+  if (WL.znany || WL.naGodzine) G.godziny.forEach((e, i) => { if (e > 0) g.push(i); });
   return Doba.zakresGodzin(g, (Z.konf && Z.konf.histogram.domyslnyZakres) || [7, 22]);
 }
 
@@ -178,16 +192,157 @@ function sciezkaZadania(od, doG) {
     (F.zadania.length ? odmiana(F.zadania.length, 'zamknięte zadanie', 'zamknięte zadania', 'zamkniętych zadań') + '.' : 'W tym zakresie nie ma zamkniętych zadań.') + pominieteTxt(F.pominiete.zadania.length));
 }
 
+
+/* ===== znany czas i sygnały na godzinę ===== */
+const K = window.Korelacje;
+const liczba = (v, m) => (Math.round(v * Math.pow(10, m || 0)) / Math.pow(10, m || 0)).toString().replace('.', ',');
+const godzinyTxt = h => h < 1 ? Math.round(h * 60) + ' min' : liczba(h, h < 10 ? 1 : 0) + ' h';
+const klasaDnia = dz => Doba.czyWolny(dz, Z.dniWolne) ? 'wolne' : 'robocze';
+function os(sygnaly) {
+  return K.dni(Z.pasek, sygnaly, { h: F.okno, dzienOk: StudioDane.dzienOk(Z, FILTR), klasa: klasaDnia });
+}
+
+function sciezkaZnany(od, doG) {
+  if (!Z.ma.pasek) return karta('znany', 'Znany czas', '', brak('Znany czas liczy się z wpisów baterii w Pasku.', '../pasek/', 'Dodaj pierwszy wpis'));
+  const kol = {}; G.godziny.forEach((e, g) => { if (e > 0) kol[g] = { znany: Math.round(e * 10) / 10 }; });
+  const maks = Math.max(1, ...G.godziny);
+  const krok = maks > 8 ? Math.ceil(maks / 4) : (maks > 4 ? 2 : 1);
+  const svg = Doba.sciezka(kol, [{ id: 'znany', nazwa: 'Znana bateria (godziny)', kolor: 'var(--s-przygaszony)' }],
+    { od, do: doG, opis: 'Ile godzin baterii znamy o każdej porze', skala: { max: Math.ceil(maks / krok) * krok, krok }, format: v => liczba(v, 1) });
+  const suma = G.godziny.reduce((a, b) => a + b, 0);
+  const opis = suma
+    ? `Bateria znana łącznie przez ${godzinyTxt(suma)}${FILTR.warunek !== 'brak' ? ' (tylko przy wybranym warunku)' : ''}. Wpis obowiązuje do następnego, najwyżej ${odmiana(F.okno, 'godzinę', 'godziny', 'godzin')}, i nie przechodzi przez północ.`
+    : 'W tym zakresie nie znamy baterii ani przez chwilę.';
+  return karta('znany', 'Znany czas', '', `<div class="sd-wykres">${svg}</div>`, opis);
+}
+
+function sciezkaNaGodzine(od, doG) {
+  if (!Z.ma.pasek || !Z.ma.dopamina) return karta('naGodzine', 'Sygnał na godzinę', '',
+    brak('Potrzebne są wpisy baterii w Pasku i sygnały w Dopaminie.', Z.ma.pasek ? '../dopamina/' : '../pasek/', Z.ma.pasek ? 'Otwórz Dopaminę' : 'Otwórz Pasek'));
+  const MIN_H = 2;
+  const kol = {}; let maks = 0;
+  G.godziny.forEach((e, g) => { if (e >= MIN_H) { const v = G.sygnaly[g] / e; kol[g] = { lambda: v }; maks = Math.max(maks, v); } });
+  const top = Math.max(0.5, Math.ceil(maks * 2) / 2);
+  const svg = Doba.sciezka(kol, [{ id: 'lambda', nazwa: 'Sygnałów na godzinę', kolor: 'var(--s-akcent)' }],
+    { od, do: doG, opis: 'Sygnały Dopaminy na godzinę znanej baterii o każdej porze', skala: { max: top, krok: top / 2 }, format: v => liczba(v, 2) });
+  const opis = Object.keys(kol).length
+    ? `Sygnały Dopaminy (widoczne rodzaje) podzielone przez znany czas o tej godzinie. Wysoki słupek: sygnałów jest więcej, niż wynika z tego, ile wtedy obserwujesz. Pokazujemy godziny, w których bateria była znana co najmniej ${MIN_H} h.`
+    : `Jeszcze żadna godzina nie ma ${MIN_H} h znanej baterii w tym zakresie.`;
+  return karta('naGodzine', 'Sygnał na godzinę', '', `<div class="sd-wykres">${svg}</div>`, opis);
+}
+
+/* ===== panel par ===== */
+const SYGNALY = [['wszystkie', 'Wszystkie sygnały Dopaminy'], ['dopamina', 'Dopamina'], ['prawie', 'Prawie'], ['walka', 'Walka'], ['zadania', 'Zamknięte zadania']];
+const ETYKIETY = { malo: 'Za mało danych', wstepnie: 'Wstępnie — może się zmienić', wyrazniej: 'Wyraźniej' };
+const procent = (x, n) => Math.round(100 * x / n) + '%';
+
+function parametryPary() {
+  const konf = Z.konf;
+  const sygnaly = PARA.sygnal === 'zadania' ? Z.zadania : Z.dopamina;
+  const typy = PARA.sygnal === 'wszystkie' || PARA.sygnal === 'zadania' ? null : [PARA.sygnal];
+  const nazwaSyg = { wszystkie: 'sygnały', dopamina: 'sygnały „Dopamina”', prawie: 'sygnały „Prawie”', walka: 'sygnały „Walka”', zadania: 'zamknięcia zadań' }[PARA.sygnal];
+  const pora = (w, m) => K.blok(m);
+  if (PARA.przebieg === 'bateria') {
+    return { sygnaly, typy, nazwaSyg, czynnik: null, warstwy: { pora },
+      grupa: w => (w.bateria < 40 ? 'L' : w.bateria >= 60 ? 'H' : null),
+      L: 'Bateria poniżej 40', H: 'Bateria 60 i więcej' };
+  }
+  const s = konf.szop.find(x => x.id === PARA.przebieg);
+  const aktywny = w => {
+    const c = (w.szop || []).find(x => x.id === s.id);
+    if (!c) return false;
+    return konf.natezenie.wlaczone ? (c.n || konf.natezenie.domyslne) >= K.PROGI.natezenieAktywne : true;
+  };
+  const prog = konf.natezenie.wlaczone ? ` (natężenie ${K.PROGI.natezenieAktywne} lub więcej)` : '';
+  return { sygnaly, typy, nazwaSyg, czynnik: s, prog, warstwy: { pora, bateria: w => Math.min(4, Math.floor(w.bateria / 20)) },
+    grupa: w => (aktywny(w) ? 'L' : 'H'), L: `${s.nazwa}${prog}`, H: `${s.nazwa} niżej albo brak` };
+}
+
+function zdanieRazy(rr, ci) {
+  if (rr == null || !isFinite(rr)) return '';
+  if (rr > 0.9 && rr < 1.1) return 'Mniej więcej tak samo często';
+  const wiecej = rr >= 1, v = wiecej ? rr : 1 / rr;
+  let t = `To ok. ${K.razy(v)} razy ${wiecej ? 'częściej' : 'rzadziej'}`;
+  if (ci && isFinite(ci[0]) && isFinite(ci[1]) && ci[0] > 0) {
+    const [a, b] = wiecej ? ci : [1 / ci[1], 1 / ci[0]];
+    t += ` (prawdopodobnie między ${K.razy(a)} a ${K.razy(b)} razy)`;
+  }
+  return t;
+}
+
+function panelPary() {
+  const chipy = (etykieta, lista, klucz) => `<div class="sd-grupa" role="group" aria-label="${etykieta}"><span>${etykieta}</span>${lista.map(([id, t]) =>
+    chip(`data-para="${klucz}" data-wartosc="${esc(id)}"`, t, PARA[klucz] === id)).join('')}</div>`;
+  const przebiegi = [['bateria', 'Bateria']].concat(Z.konf.szop.map(s => [s.id, s.nazwa]));
+  const glowa = `<section class="s-karta sd-karta sd-para" aria-labelledby="t-para" data-karta="para">
+    <h2 class="s-podtytul" id="t-para">Co idzie w parze</h2>
+    <p class="s-pomoc">Wybierz parę. Studio porównuje, jak często pojawiał się sygnał w czasie, gdy bateria była znana, i liczy to w tych samych porach dnia.</p>
+    <div class="sd-filtry">${chipy('Przebieg', przebiegi, 'przebieg')}${chipy('Sygnał', SYGNALY, 'sygnal')}</div>`;
+  if (!Z.ma.pasek) return glowa + brak('Porównanie potrzebuje wpisów baterii w Pasku.', '../pasek/', 'Dodaj pierwszy wpis') + '</section>';
+
+  const P = parametryPary();
+  const r = K.analiza(os(P.sygnaly), P.grupa, P.warstwy, { typy: P.typy, ziarno: FILTR.zakres + FILTR.typDnia + PARA.przebieg + PARA.sygnal });
+  const o = K.ocena(r, 'pora');
+  const glowna = r.warstwy.pora;
+  const x = r.xL + r.xH;
+  const linia = (nazwa, xg, eg) => `<li>${esc(nazwa)}: <b>${odmiana(xg, 'sygnał', 'sygnały', 'sygnałów')}</b> w ${godzinyTxt(eg)} znanego czasu${xg && eg ? ` — średnio co ${K.co(xg / eg)}` : ''}</li>`;
+  const liczby = `<ul class="sd-liczby">${linia(P.L, r.xL, r.eL)}${linia(P.H, r.xH, r.eH)}
+    <li>Bez znanej baterii: <b>${r.nieznane}</b> z ${r.wszystkie}</li></ul>`;
+
+  let tresc = `<p class="sd-etykieta" data-poziom="${o.poziom}">${ETYKIETY[o.poziom]}</p>`;
+  if (o.poziom === 'malo') {
+    tresc += `<p class="sd-wynik">Na razie nie da się nic powiedzieć. ${o.brakujeDni
+      ? `Brakuje jeszcze ok. ${odmiana(o.brakujeDni, 'dnia', 'dni', 'dni')} z wpisami baterii.`
+      : `Potrzeba co najmniej ${K.PROGI.malo.godzinWGrupie} h znanego czasu i ${K.PROGI.malo.dniWGrupie} dni w każdej grupie, ${K.PROGI.malo.sygnalow} sygnałów i tych samych pór dnia w obu grupach.`}</p>`;
+  } else {
+    const coL = r.xL ? 'średnio co ' + K.co(r.lambdaL) : 'ani razu';
+    const coH = r.xH ? 'średnio co ' + K.co(r.lambdaH) : 'ani razu';
+    tresc += `<p class="sd-wynik">${P.czynnik
+      ? `Przy czynniku ${esc(P.czynnik.nazwa)}${P.prog} ${P.nazwaSyg} pojawiały się ${coL}, przy niższym albo bez niego ${coH}.`
+      : `Przy baterii poniżej 40 ${P.nazwaSyg} pojawiały się ${coL}, przy baterii 60 i więcej ${coH}.`}
+      ${zdanieRazy(glowna.rr, glowna.ci)}. Porównujemy te same pory dnia. Za wynikiem stoi ${odmiana(r.D, 'dzień', 'dni', 'dni')},
+      ${godzinyTxt(r.eL + r.eH)} znanej baterii i ${odmiana(x, 'sygnał', 'sygnały', 'sygnałów')}.</p>`;
+    if (P.czynnik) {
+      tresc += `<p class="sd-zastrzezenie">${r.xL} z ${x} sygnałów ze znaną baterią przypadło na czas z tym czynnikiem, choć zajmował ${procent(r.eL, r.eL + r.eH)} znanego czasu.</p>`;
+      const b = r.warstwy.bateria;
+      const wyklucza = c => c && (c[0] > 1 || c[1] < 1);
+      if (b && b.rr != null && isFinite(b.rr)) {
+        tresc += `<p class="sd-zastrzezenie">${wyklucza(b.ci) && (b.rr > 1) === (glowna.rr > 1)
+          ? `Także przy tej samej baterii: ok. ${K.razy(b.rr >= 1 ? b.rr : 1 / b.rr)} razy ${b.rr >= 1 ? 'częściej' : 'rzadziej'}. ${esc(P.czynnik.nazwa)} dokłada coś ponad samą baterię.`
+          : wyklucza(glowna.ci)
+            ? `Przy tej samej baterii różnica w dużej mierze znika (ok. ${K.razy(b.rr >= 1 ? b.rr : 1 / b.rr)} razy) — to głównie przez niską baterię.`
+            : `Przy tej samej baterii: ok. ${K.razy(b.rr >= 1 ? b.rr : 1 / b.rr)} razy ${b.rr >= 1 ? 'częściej' : 'rzadziej'}.`}</p>`;
+      }
+    } else if (PARA.sygnal === 'wszystkie') {
+      const n = t => Object.values(t).reduce((a, b) => a + b, 0);
+      const czesc = (t, nazwa) => {
+        const nn = n(t), wl = t.walka || 0, ci = K.wilson(wl, nn);
+        return nn ? `${nazwa} ${wl} z ${nn} (prawdopodobnie ${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}%)` : `${nazwa} brak sygnałów`;
+      };
+      tresc += `<p class="sd-zastrzezenie">Walka wśród sygnałów: ${czesc(r.typyL, 'przy niskiej baterii')}, ${czesc(r.typyH, 'przy wysokiej')}.</p>`;
+    }
+  }
+  tresc += liczby;
+  if (o.ostrzezenia.includes('nieznane')) tresc += `<p class="sd-uwaga">${r.nieznane} z ${r.wszystkie} sygnałów wypadło w czasie bez znanej baterii. W dni z niską baterią wpisów bywa mniej — wynik może je pomijać.</p>`;
+  if (o.ostrzezenia.includes('skrajny')) tresc += `<p class="sd-uwaga">„${esc(P.L)}” zajmuje ${procent(r.eL, r.eL + r.eH)} znanego czasu. Przy tak nierównych grupach wynik łatwo się chwieje.</p>`;
+  tresc += `<p class="sd-zastrzezenie">Wynik pokazuje, co szło w parze, a nie co jest przyczyną. Najpierw mogła spaść bateria, a potem pojawić się sygnał — albo odwrotnie.</p>`;
+  return glowa + tresc + '</section>';
+}
+
 let F = null;   // dane po filtrach
+let G = null;   // znany czas i sygnały według godziny
 function rysuj() {
   Z = StudioDane.zbierz(window.Magazyn, localStorage);
   Z.konf.szop.forEach(s => { if (!(s.id in RODZ)) RODZ[s.id] = true; });
   F = StudioDane.filtruj(Z, FILTR);
+  const pasuje = FILTR.warunek === 'brak' ? null : StudioDane.WARUNKI[FILTR.warunek];
+  G = K.godzinowo(os(Z.dopamina.filter(s => RODZ[s.typ])), pasuje && (w => pasuje(w.bateria)));
   const [od, doG] = zakresOsi();
-  const fokus = document.activeElement && document.activeElement.closest('[data-filtr],[data-rodzaj],[data-sciezka]');
-  const klucz = fokus ? ['data-filtr', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => fokus.getAttribute(a)).join('|') : null;
+  const fokus = document.activeElement && document.activeElement.closest('[data-filtr],[data-rodzaj],[data-sciezka],[data-para]');
+  const klucz = fokus ? ['data-filtr', 'data-para', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => fokus.getAttribute(a)).join('|') : null;
 
   $('#widok').innerHTML = filtryHtml() + sciezkaPasek(od, doG) + sciezkaDopamina(od, doG) + sciezkaFlagi(od, doG) + sciezkaZadania(od, doG) +
+    sciezkaZnany(od, doG) + sciezkaNaGodzine(od, doG) + panelPary() +
     `<section class="s-karta sd-karta sd-tekst" aria-labelledby="t-jak">
       <h2 class="s-podtytul" id="t-jak">Jak to czytać</h2>
       <p>Każda kolumna to jedna godzina, zsumowana ze wszystkich dni z zakresu. Wysoki słupek o 16:00 znaczy, że o tej porze sygnał pojawiał się często — nie że zawsze.</p>
@@ -197,8 +352,8 @@ function rysuj() {
 
   // po przerysowaniu wracamy fokusem na ten sam przycisk
   if (klucz) {
-    const el = [...document.querySelectorAll('[data-filtr],[data-rodzaj],[data-sciezka]')]
-      .find(e => ['data-filtr', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => e.getAttribute(a)).join('|') === klucz);
+    const el = [...document.querySelectorAll('[data-filtr],[data-rodzaj],[data-sciezka],[data-para]')]
+      .find(e => ['data-filtr', 'data-para', 'data-wartosc', 'data-rodzaj', 'data-sciezka'].map(a => e.getAttribute(a)).join('|') === klucz);
     if (el) el.focus();
   }
 }
@@ -206,6 +361,8 @@ function rysuj() {
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-filtr]');
   if (f) { FILTR[f.dataset.filtr] = f.dataset.wartosc; rysuj(); return; }
+  const p = e.target.closest('[data-para]');
+  if (p) { PARA[p.dataset.para] = p.dataset.wartosc; rysuj(); return; }
   const r = e.target.closest('[data-rodzaj]');
   if (r) { RODZ[r.dataset.rodzaj] = !RODZ[r.dataset.rodzaj]; rysuj(); return; }
   const s = e.target.closest('[data-sciezka]');

@@ -206,7 +206,7 @@
 
   /* kolumny — { 15: { dopamina: 2, walka: 1 }, … } (godzina → liczba sygnałów każdego rodzaju)
      rodzaje — [{ id, nazwa, kolor, obrys }] w kolejności od dołu słupka; obrys: true rysuje sam kontur
-     opcje — { od, do, opis } */
+     opcje — { od, do, opis, skala: { max, krok } dla ułamków, format: v => tekst } */
   function sciezka(kolumny, rodzaje, opcje) {
     const W = GEOM.W, H = 150, mL = GEOM.mL, mR = GEOM.mR, mT = 14, mB = 34;
     const wysWykr = H - mT - mB;
@@ -218,14 +218,17 @@
       const suma = rodzaje.reduce((a, r) => a + (k[r.id] || 0), 0);
       if (suma > maks) maks = suma;
     });
-    const krokOsi = maks > 8 ? Math.ceil(maks / 4) : (maks > 4 ? 2 : 1);
-    const gornaOs = Math.max(2, Math.ceil(maks / krokOsi) * krokOsi);
+    // liczby sygnałów: całkowita oś; opcje.skala = { max, krok } dla ułamków (np. sygnały na godzinę)
+    const krokOsi = opcje.skala ? opcje.skala.krok : (maks > 8 ? Math.ceil(maks / 4) : (maks > 4 ? 2 : 1));
+    const gornaOs = opcje.skala ? opcje.skala.max : Math.max(2, Math.ceil(maks / krokOsi) * krokOsi);
+    const fmt = opcje.format || (v => String(v));
     const y = v => mT + wysWykr - (v / gornaOs) * wysWykr;
 
     let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opcje.opis)}">`;
-    for (let v = 0; v <= gornaOs; v += krokOsi) {
+    for (let i = 0; i * krokOsi <= gornaOs + 1e-9; i++) {
+      const v = zaokr(i * krokOsi, 3);
       out += `<line x1="${mL}" y1="${zaokr(y(v), 1)}" x2="${W - mR}" y2="${zaokr(y(v), 1)}" stroke="var(--s-linia)" stroke-width="1"/>`;
-      out += `<text x="${mL - 8}" y="${zaokr(y(v) + 4, 1)}" text-anchor="end" font-size="10.5" fill="var(--s-przygaszony)">${v}</text>`;
+      out += `<text x="${mL - 8}" y="${zaokr(y(v) + 4, 1)}" text-anchor="end" font-size="10.5" fill="var(--s-przygaszony)">${fmt(v)}</text>`;
     }
     for (let g = odG; g <= doG; g++) {
       const k = kolumny[g];
@@ -241,7 +244,7 @@
           : `fill="${r.kolor}"`;
         const wciecie = r.obrys ? 1 : 0;
         out += `<rect x="${zaokr(x(g) - szerSlupka / 2 + wciecie, 1)}" y="${zaokr(yy + wciecie, 1)}" width="${zaokr(szerSlupka - 2 * wciecie, 1)}" height="${zaokr(Math.max(0, wys - 2 * wciecie), 1)}"
-        rx="${r.zaokr == null ? 2 : r.zaokr}" ${styl}><title>${esc(r.nazwa)} o ${g}:00 — ${v}</title></rect>`;
+        rx="${r.zaokr == null ? 2 : r.zaokr}" ${styl}><title>${esc(r.nazwa)} o ${g}:00 — ${fmt(v)}</title></rect>`;
         dolem += v;
       });
     }

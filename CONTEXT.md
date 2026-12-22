@@ -25,6 +25,15 @@ o tej godzinie. Tak liczy już histogram w Pasku zdrowia.
 Filtr, który zostawia tylko godziny, w których przebieg spełnia próg, np. „bateria < 40”. Pozwala zobaczyć sygnały
 tylko przy niskiej baterii.
 
+**Znany czas**:
+Minuty, w których wiemy, jaka była bateria: wpis obowiązuje do następnego, najwyżej tyle godzin, ile „okno zmiany
+baterii” w Pasku, i nigdy przez północ. Sygnał w znanym czasie ma baterię, sygnał poza nim — nie.
+_Unikaj_: ekspozycja (w interfejsie)
+
+**Para**:
+Przebieg (bateria albo czynnik SZOP) i rodzaj sygnału, które Studio porównuje: jak często pojawiał się sygnał
+w znanym czasie przy niskiej i przy wysokiej wartości przebiegu, w tych samych porach dnia.
+
 **Ścieżka**:
 Jeden rząd na osi doby z jednym rodzajem danych, np. ścieżka „Dopamina” pod wykresem baterii. Ścieżki włączasz
 i wyłączasz.

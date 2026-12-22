@@ -72,7 +72,7 @@ const DANE = {
   const bledy = [];
   w.addEventListener('error', e => bledy.push(e.message));
   Object.entries(DANE).forEach(([k, v]) => w.localStorage.setItem(k, JSON.stringify(v)));
-  ['../wspolne/odmiana.js', '../wspolne/doba.js', '../pasek/config.js', '../pasek/storage.js', 'dane.js', '../wspolne/narzedzia.js'].forEach(f =>
+  ['../wspolne/odmiana.js', '../wspolne/doba.js', '../pasek/config.js', '../pasek/storage.js', 'dane.js', 'korelacje.js', '../wspolne/narzedzia.js'].forEach(f =>
     w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8')));
   const skrypt = html.match(/<script>\n([\s\S]*?)<\/script>/)[1];
   try { w.eval(skrypt); } catch (e) { bledy.push(e.message); }
@@ -109,4 +109,59 @@ const DANE = {
   w.dispatchEvent(new w.StorageEvent('storage', { key: 'mcz.dane.v1' }));
   sprawdz('bez danych ścieżki prowadzą do narzędzi', $('[data-karta="pasek"] a[href="../pasek/"]') && $('[data-karta="dopamina"] a[href="../dopamina/"]') && $('[data-karta="zadania"] a[href="../tablica/"]'));
   sprawdz('wpis w rejestrze bez klucza danych', (() => { const n = w.NARZEDZIA.find(x => x.id === 'studio'); return n && !n.klucz && n.href === 'studio/'; })());
+}
+
+/* --- znany czas, sygnał na godzinę i panel par --- */
+function strona(dane) {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/<script src="[^"]*"><\/script>/g, '');
+  const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://example.org/studio/' });
+  const w = dom.window;
+  const bledy = [];
+  w.addEventListener('error', e => bledy.push(e.message));
+  Object.entries(dane).forEach(([k, v]) => w.localStorage.setItem(k, JSON.stringify(v)));
+  ['../wspolne/odmiana.js', '../wspolne/doba.js', '../pasek/config.js', '../pasek/storage.js', 'dane.js', 'korelacje.js', '../wspolne/narzedzia.js'].forEach(f =>
+    w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+  try { w.eval(html.match(/<script>\n([\s\S]*?)<\/script>/)[1]); } catch (e) { bledy.push(e.message); }
+  const $ = s => w.document.querySelector(s);
+  return { w, $, bledy, klik: el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })) };
+}
+{
+  const { $, bledy, klik } = strona(DANE);
+  sprawdz('ścieżki „znany czas” i „sygnał na godzinę” są na stronie', $('[data-karta="znany"] svg') && $('[data-karta="naGodzine"] svg'), bledy.join('; '));
+  // dzień 1: 8:00–12:00 i 14:00–18:00 = 8 h; dzień 40 poza 30 dniami
+  sprawdz('znany czas sumuje okna wpisów', /Bateria znana łącznie przez 8 h/.test($('[data-karta="znany"]').textContent), $('[data-karta="znany"] .sd-podsumowanie').textContent);
+  sprawdz('przy małej liczbie dni panel mówi „za mało danych”', /Za mało danych/.test($('[data-karta="para"]').textContent) && /Brakuje jeszcze ok\. 6 dni/.test($('[data-karta="para"]').textContent),
+    $('[data-karta="para"] .sd-wynik').textContent.replace(/\s+/g, ' '));
+  sprawdz('panel pokazuje liczby w grupach', /Bateria poniżej 40: 2 sygnały w 4 h/.test($('[data-karta="para"]').textContent) && /Bez znanej baterii: 1 z 4/.test($('[data-karta="para"]').textContent));
+  klik($('[data-filtr="warunek"][data-wartosc="niska"]'));
+  sprawdz('warunek zawęża znany czas', /łącznie przez 4 h \(tylko przy wybranym warunku\)/.test($('[data-karta="znany"]').textContent));
+  klik($('[data-para="przebieg"][data-wartosc="zmeczenie"]'));
+  sprawdz('wybór czynnika SZOP zmienia grupy panelu', /Zmęczenie \(natężenie 3 lub więcej\): 2 sygnały/.test($('[data-karta="para"]').textContent), $('[data-karta="para"] .sd-liczby').textContent.replace(/\s+/g, ' '));
+  klik($('[data-para="sygnal"][data-wartosc="zadania"]'));
+  sprawdz('sygnałem mogą być zamknięte zadania', $('[data-para="sygnal"][data-wartosc="zadania"]').getAttribute('aria-pressed') === 'true' && /: 1 sygnał w 4 h znanego czasu[\s\S]*: 1 sygnał w 4 h znanego czasu[\s\S]*Bez znanej baterii: 1 z 3/.test($('[data-karta="para"]').textContent), $('[data-karta="para"] .sd-liczby').textContent.replace(/\s+/g, ' '));
+  sprawdz('panel bez błędów', bledy.length === 0, bledy.join('; '));
+}
+{
+  // 16 dni: dni parzyste rano niska bateria, po południu wysoka; nieparzyste odwrotnie.
+  // Przy niskiej baterii 3 sygnały (jedna Walka), przy wysokiej co trzeci dzień jeden „Prawie”.
+  const wpisy = [], syg = [];
+  for (let i = 1; i <= 16; i++) {
+    const [rano, popo] = i % 2 ? [70, 30] : [30, 70];
+    wpisy.push({ id: 'r' + i, ts: iso(i, 8, 0), bateria: rano, szop: rano < 40 ? [{ id: 'stres', n: 4 }] : [] },
+      { id: 'p' + i, ts: iso(i, 14, 0), bateria: popo, szop: popo < 40 ? [{ id: 'stres', n: 4 }] : [] });
+    const niska = i % 2 ? 14 : 8;
+    [1, 2, 3].forEach(g => syg.push({ id: `s${i}-${g}`, ts: lok(i, niska + g, 0), typ: g === 3 ? 'walka' : 'dopamina' }));
+    if (i % 3 === 0) syg.push({ id: 'h' + i, ts: lok(i, (i % 2 ? 8 : 14) + 1, 30), typ: 'prawie' });
+  }
+  const { $, bledy, klik } = strona({ 'mcz.dane.v1': { wersja: 1, konfiguracja: null, dniWolne: [], wpisy }, 'dopamina-v1': { wpisy: syg } });
+  const t = () => $('[data-karta="para"]').textContent.replace(/\s+/g, ' ');
+  sprawdz('wyraźny związek: etykieta „Wyraźniej”', $('.sd-etykieta').dataset.poziom === 'wyrazniej', $('.sd-etykieta').textContent);
+  sprawdz('wyraźny związek: zdanie „co … razy częściej” z przedziałem', /pojawiały się średnio co 1 h 20 min, przy baterii 60 i więcej średnio co/.test(t()) && /razy częściej \(prawdopodobnie między [\d,]+ a [\d,]+ razy\)/.test(t()), t().slice(0, 260));
+  sprawdz('wyraźny związek: liczby z odmianą', /16 dni/.test(t()) && /48 sygnałów/.test(t()));
+  sprawdz('odsetek Walki w obu grupach', /Walka wśród sygnałów: przy niskiej baterii 16 z 48 \(prawdopodobnie \d+–\d+%\), przy wysokiej 0 z 5/.test(t()), (t().match(/Walka wśród[^.]*\./) || [''])[0]);
+  sprawdz('zawsze jest zdanie o kolejności, nie przyczynie', /a nie co jest przyczyną/.test(t()));
+  klik($('[data-para="przebieg"][data-wartosc="stres"]'));
+  // Stres jest aktywny dokładnie wtedy, gdy bateria jest niska — przy tej samej baterii nie ma czego porównać
+  sprawdz('czynnik SZOP: udział sygnałów i czasu', /48 z 53 sygnałów ze znaną baterią przypadło na czas z tym czynnikiem, choć zajmował 50% znanego czasu/.test(t()), (t().match(/\d+ z \d+ sygnałów ze znaną[^.]*\./) || [''])[0]);
+  sprawdz('studio na danych bez błędów', bledy.length === 0, bledy.join('; '));
 }

@@ -5,6 +5,7 @@
    StudioDane.zbierz(magazyn, ls)        → { pasek, konf, dniWolne, dopamina, zadania, ma: {pasek, dopamina, zadania} }
    StudioDane.filtruj(zrodla, filtr, dzis) → { pasek, flagi, dopamina, zadania, pominiete, okno }
      (pominiete — sygnały, przy których warunku nie da się sprawdzić, bo baterii wtedy nie znamy)
+   StudioDane.dzienOk(zrodla, filtr, dzis) → dzien => czy mieści się w zakresie i typie dnia
    StudioDane.kolumny(sygnaly)           → { 15: { dopamina: 2, walka: 1 }, … } — sygnały według godziny i rodzaju
 
    filtr = { zakres: 'dzis' | '7dni' | '30dni' | 'wszystko',
@@ -76,20 +77,26 @@
     return naDate(d);
   }
 
-  function filtruj(zrodla, filtr, dzis) {
+  /* czy dzień ('RRRR-MM-DD') mieści się w zakresie i typie dnia z filtra */
+  function dzienOk(zrodla, filtr, dzis) {
     dzis = dzis || new Date();
     const od = odDnia(filtr.zakres, dzis), doDnia = naDate(dzis);
     const D = window.Doba;
-    const okno = (zrodla.konf && zrodla.konf.analiza && zrodla.konf.analiza.oknoZmianyBateriiGodz) || 4;
-    const pasuje = WARUNKI[filtr.warunek] || WARUNKI.brak;
-    const wDniu = ts => {
-      const dz = D.dzien(ts);
+    return dz => {
       if (od && dz < od) return false;
       if (dz > doDnia) return false;
       if (filtr.typDnia === 'robocze' && D.czyWolny(dz, zrodla.dniWolne)) return false;
       if (filtr.typDnia === 'wolne' && !D.czyWolny(dz, zrodla.dniWolne)) return false;
       return true;
     };
+  }
+
+  function filtruj(zrodla, filtr, dzis) {
+    const D = window.Doba;
+    const okno = (zrodla.konf && zrodla.konf.analiza && zrodla.konf.analiza.oknoZmianyBateriiGodz) || 4;
+    const pasuje = WARUNKI[filtr.warunek] || WARUNKI.brak;
+    const ok = dzienOk(zrodla, filtr, dzis);
+    const wDniu = ts => ok(D.dzien(ts));
 
     /* wpisy Paska mają baterię w sobie; sygnały biorą ją z ostatniego wpisu (Doba.stanBaterii) */
     const pasek = zrodla.pasek.filter(w => wDniu(w.ts) && pasuje(w.bateria));
@@ -121,5 +128,5 @@
     return k;
   }
 
-  window.StudioDane = { zbierz, filtruj, kolumny, zamknieciaTablicy, WARUNKI };
+  window.StudioDane = { zbierz, filtruj, dzienOk, kolumny, zamknieciaTablicy, WARUNKI };
 })();
