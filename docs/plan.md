@@ -72,6 +72,16 @@ Nic nie trafia do kalendarza bez kliknięcia użytkownika. Godziny w `localStora
 (szablony `.github/ISSUE_TEMPLATE/`), później do formularza Google. Pola: typ (błąd / pomysł / inne), którego narzędzia
 dotyczy, opis, e-mail (opcjonalnie).
 
+**Studio danych.** Osobne narzędzie w rejestrze (`studio/`), które tylko czyta dane Paska, Dopaminy i Tablicy
+i niczego nie zapisuje. Pokazuje je na dobie skumulowanej (dni nałożone na godziny 0–23, jak histogram w Pasku):
+górna ścieżka to histogram z Paska (słupki SZOP i linia baterii), pod nią ścieżki sygnałów na tej samej osi:
+Dopamina (dopamina / prawie / walka), czerwone flagi, zamknięte zadania z Tablicy. WOOP i Plany zostają poza studiem.
+Odklikać da się całe ścieżki, pojedyncze rodzaje w ścieżce (np. sam Stres, samo „Walka”) i filtry: zakres dat,
+robocze / wolne oraz warunek na przebiegu (np. „tylko godziny, gdy bateria < 40”). Ustawienia (zakres godzin,
+natężenie jako waga, kolory SZOP, okno zmiany baterii) studio czyta z Paska — nie ma własnych. Rysowanie histogramu
+wydzielamy do `wspolne/`, żeby Pasek i studio miały jeden wykres. Korelacje (bateria × Dopamina, SZOP × Dopamina)
+to osobny krok; metody w [`docs/badania/korelacje.md`](badania/korelacje.md). Słowniczek: `CONTEXT.md`.
+
 ## Lista PR-ów
 
 ### 1. Zastrzeżenie i zgłoszenia
@@ -126,8 +136,32 @@ Gotowe, gdy:
 Formularz tworzy właściciel na swoim koncie albo Claude w przeglądarce, za jego zgodą, z polami z sekcji „Zgłoszenia”.
 Gotowe, gdy przycisk „Zgłoś błąd / pomysł” prowadzi do formularza Google, a link do GitHuba zostaje jako drugi.
 
+### 9. Studio danych — doba skumulowana
+Gotowe, gdy:
+- studio jest w rejestrze narzędzi (kafelek, przełącznik), bez własnego klucza danych,
+- histogram Paska jest we `wspolne/` i Pasek rysuje nim to samo co wcześniej (porównanie zrzutów bez różnic),
+- pod histogramem są ścieżki Dopamina, czerwone flagi i zamknięte zadania na tej samej osi godzin,
+- ścieżki i rodzaje w nich da się wyłączać, działają filtry zakresu dat, robocze / wolne i warunek na baterii,
+- bez danych każda ścieżka mówi, skąd je wziąć (link do narzędzia).
+
+### 10. Studio danych — korelacje
+Metody i wzory: [`docs/badania/korelacje.md`](badania/korelacje.md). Gotowe, gdy:
+- wpis baterii obowiązuje do następnego, najwyżej tyle godzin, ile „okno zmiany baterii” w ustawieniach Paska,
+  i nigdy przez północ; z tego liczy się znany czas,
+- doba skumulowana ma ścieżki „znany czas” i „sygnał na godzinę”,
+- panel par pokazuje iloraz częstości sygnałów przy niskiej (0–39) i wysokiej (60–100) baterii, liczony w tych samych
+  porach dnia, jednym zdaniem z liczbami i przedziałem („ok. 2,7 razy częściej; prawdopodobnie 1,6–4,5”),
+- etykieta „Za mało danych / Wstępnie / Wyraźniej” i ostrzeżenie o czasie bez znanej baterii wynikają z progów
+  z raportu, zapisanych w jednym miejscu w kodzie; tasowanie dni liczy się w tle i decyduje tylko o etykiecie,
+- SZOP × Dopamina: czynnik aktywny przy natężeniu ≥ 3, liczony też w obrębie poziomów baterii, ze zdaniem
+  „także przy tej samej baterii” albo „ale głównie przez niską baterię”,
+- jest odsetek „Walki” wśród sygnałów przy niskiej i wysokiej baterii,
+- pary wybiera użytkownik; nie ma listy „najsilniejszych związków”,
+- testy jednostkowe sprawdzają liczenie na danych z ręcznie policzonym wynikiem.
+
 ## Później (poza tym planem)
 
 - Własne godziny pór dnia w ustawieniach.
 - Wnętrza narzędzi na wspólnych komponentach zamiast warstwy `przejscie.css`.
 - Timer jako osobna strona (body doubling bez zadania).
+- Studio danych: krzywa baterii od 6 h przed do 6 h po sygnale.
